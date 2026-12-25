@@ -1,0 +1,69 @@
+# Fantasy Football Model
+
+Predicts each NFL player's odds of scoring a touchdown in a given week.
+A dashboard shows the odds and how earlier ones turned out. Planned: win probabilities.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `src/config.py` | Shared paths, seasons and positions |
+| `src/download.py` | Downloads nflverse data |
+| `src/build_player_games.py` | Builds the player-per-game table |
+| `src/build_availability.py` | Estimates each player's chance of playing and who inherits absent players' work |
+| `src/build_features.py` | Builds pregame clues for each row of that table |
+| `src/models.py` | Baselines and the touchdown model |
+| `src/evaluate.py` | Compares models on 2021-2024; never uses 2025 or 2026 |
+| `src/final_test.py` | One-time test on 2025 and 2026, already run |
+| `src/build_results_page.py` | Builds `output/results.html` from the final test predictions |
+| `src/templates/` | Page layouts |
+| `src/build_qb_features.py` | Builds clues for each starting quarterback |
+| `src/qb_models.py` | Passing touchdown models; `CHOSEN_MODEL` (four clues) is the one in use |
+| `src/evaluate_qb.py` | Scores the passing model; `--test` was the one-time test, already run |
+| `src/predict_week.py` | Predicts this week's games that have not started; saves a new dated file each run |
+| `src/build_dashboard.py` | Builds `output/dashboard.html` from saved predictions and finished games |
+| `src/update_dashboard.py` | Runs every step from download to dashboard |
+| `experiments.md` | Every model version tried, and the final test result |
+| `tests/` | Check that no clue uses future games |
+| `data/manual/` | Hand-made corrections to wrongly listed starting quarterbacks |
+| `data/raw/` | Untouched downloads |
+| `data/processed/` | Tables built from the raw data |
+| `output/` | Predictions and dashboard |
+
+## Setup
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+## Run
+
+```bash
+.venv/bin/python src/download.py            # refreshes the current season
+.venv/bin/python src/build_player_games.py
+.venv/bin/python src/build_availability.py
+.venv/bin/python src/build_features.py
+.venv/bin/python tests/test_leakage.py
+.venv/bin/python src/evaluate.py
+.venv/bin/python src/build_qb_features.py
+.venv/bin/python tests/test_qb_leakage.py
+.venv/bin/python src/evaluate_qb.py
+```
+
+## Automatic updates
+
+GitHub runs `.github/workflows/update.yml` on Tuesday, Thursday, Saturday and Sunday at about 10 AM Eastern. It refreshes the
+data, saves new predictions to `output/predictions/` and publishes the dashboard. It also runs when the code or
+`data/manual/` changes, or by hand from the Actions tab.
+
+The schedule file sometimes names the wrong starting quarterback. Add corrections to
+`data/manual/starter_corrections.csv`; each covers one week.
+
+To update on your own computer:
+
+```bash
+.venv/bin/python src/update_dashboard.py
+```
+
+Data comes from [nflverse](https://github.com/nflverse/nflverse-data).

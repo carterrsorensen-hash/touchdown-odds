@@ -1,0 +1,95 @@
+# Experiments
+
+Each version trains on earlier seasons and predicts 2021, 2022, 2023 and 2024 in turn.
+Log loss: lower is better. 2025 and 2026 have not been used.
+
+| Date | Version | Log loss | Decision |
+| --- | --- | --- | --- |
+| 2026-12-25 | Baseline: position rate | 0.4382 | Baseline |
+| 2026-12-25 | Baseline: position and workload rate | 0.3952 | Baseline to beat |
+| 2026-12-25 | Logistic regression, one set of weights | 0.3933 | Replaced |
+| 2026-12-25 | + square roots | 0.3918 | Superseded |
+| 2026-12-25 | + separate weights per position | 0.3920 | Superseded |
+| 2026-12-25 | + both | 0.3902 | Superseded |
+| 2026-12-25 | Separate weights + splines (flexible curves) | 0.3939 | Rejected: worse |
+| 2026-12-25 | + work of teammates ruled out, as extra features | 0.3900 | Rejected: gain too small |
+| 2026-12-25 | + same, weighted by chance of missing the game | 0.3900 | Rejected: gain too small |
+| 2026-12-25 | + projected work, shared among likely players | 0.3884 | **Current model** |
+| 2026-12-25 | Projected work + chance-weighted missing work | 0.3884 | Rejected: no gain over projected work |
+
+## Final test, 2025 and 2026 (through week 15)
+
+Run once on 2026-12-25 with `src/final_test.py`, retraining before each week. Design fingerprint: 5a891b59f89c.
+12,106 player-games. These seasons are now used: any redesign can only be fairly tested on future games.
+
+| Model | Overall | 2025 | 2026 |
+| --- | --- | --- | --- |
+| Position rate | 0.4477 | 0.4469 | 0.4486 |
+| Position and workload rate | 0.4007 | 0.4000 | 0.4014 |
+| **Touchdown model** | **0.3928** | **0.3920** | **0.3938** |
+
+Pass marks set in advance, all met:
+
+1. Beats the workload baseline overall: yes.
+2. Beats it in each season, gain unlikely to be luck: yes, 0.0078 (95% interval 0.0056 to 0.0100).
+3. Every calibration group of 300+ within 5 points: yes, largest miss 2.6 points.
+
+# Passing touchdown model (quarterbacks)
+
+Predicts the chance that a starting QB throws 0, 1, 2 or 3+ touchdowns. Log loss over those four outcomes, so scores
+are not comparable with the touchdown model above. Run 2026-12-25.
+
+Data fix: the schedule file named the wrong starter in 77 finished starts (2016-2026), so starters now come from the
+first pass in play-by-play. Found and fixed before the test. Scores below use the corrected data.
+
+| Version, 2021-2024 | Log loss | Decision |
+| --- | --- | --- |
+| Baseline: league average | 1.3539 | Baseline |
+| Baseline: recent form | 1.3206 | Baseline |
+| Baseline: betting lines only | 1.3072 | Baseline to beat |
+| Poisson regression, all nine clues | 1.3001 | Rejected: no better than four clues |
+| Poisson regression, four clues | 1.3004 | **Frozen for the test** |
+| Four-outcome logistic regression, nine clues | 1.2986 | Rejected: more complex, gain within noise |
+
+On the uncorrected data, a Poisson version without the 16-start average was also tried (tied with the others).
+
+## Final test, 2025 and 2026 (through week 15): FAILED
+
+Run once with `src/evaluate_qb.py --test`, 992 starts, retraining before each week. Design fingerprint: 061fd779aee1.
+
+| Model | Overall | 2025 | 2026 |
+| --- | --- | --- | --- |
+| League average | 1.3661 | 1.3615 | 1.3716 |
+| Recent form | 1.3513 | 1.3491 | 1.3540 |
+| Betting lines only | **1.3215** | **1.3191** | 1.3245 |
+| Passing model | 1.3225 | 1.3212 | **1.3242** |
+
+1. Beats all three baselines: **no**, loses to betting lines. Gain -0.0010 (95% interval -0.0063 to 0.0044).
+2. Beats betting lines in each season: **no**, worse in 2025, level in 2026.
+3. Chances of 0, 1, 2 and 3+ within 5 points: yes, largest miss 2.1 points.
+
+Do not retune against 2025 and 2026.
+
+# Follow-up check: touchdown model vs. betting lines (2026-12-25)
+
+Asked for after the final test, so not one of its pass marks. Same 12,106 player-games from 2025 and 2026, retrained
+weekly. No model was changed as a result.
+
+| Version | Log loss | Top 20 per week who scored |
+| --- | --- | --- |
+| Position + betting lines only | 0.4436 | 30.2% |
+| Position and workload rate | 0.4007 | 47.6% |
+| Touchdown model without betting lines | 0.3957 | 49.8% |
+| Touchdown model | 0.3928 | 52.0% |
+
+These are spread and total only. It has not been compared with bookmakers' odds on individual scorers.
+
+# Decision: passing touchdowns use betting lines only (2026-12-25)
+
+`CHOSEN_MODEL` in `src/qb_models.py` is the betting-lines version. It tied with the four-clue model on 2025-2026 and is
+simpler. It has not been shown to be more accurate.
+
+# Decision changed: passing touchdowns use the four-clue model (2026-12-25)
+
+Replaces the decision above. `CHOSEN_MODEL` is now `PassingModel`. The two tied on 2025-2026, so this is a preference,
+not an accuracy gain. Record both on future games to see whether either is better.
