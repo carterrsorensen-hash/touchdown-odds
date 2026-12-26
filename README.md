@@ -53,8 +53,9 @@ python3 -m venv .venv
 
 ## Automatic updates
 
-GitHub runs `.github/workflows/update.yml` on Tuesday, Thursday, Saturday and Sunday at about 10 AM Eastern. It refreshes the
-data, saves new predictions to `output/predictions/` and publishes the dashboard. It also runs when the code or
+GitHub runs `.github/workflows/update.yml` on Tuesday, Thursday, Saturday and Sunday at 9:40 AM Eastern. Its timers can run
+late or be dropped, so there is an early one at 7:17, and two backups at 10:23 and 11:07 that do nothing if the page has been
+updated since 9 AM. Each update refreshes the data, saves new predictions to `output/predictions/` and publishes the dashboard. It also runs when the code or
 `data/manual/` changes, or by hand from the Actions tab.
 
 The schedule file sometimes names the wrong starting quarterback. Add corrections to

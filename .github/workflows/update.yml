@@ -2,8 +2,15 @@ name: Update dashboard
 
 on:
   schedule:
-    # Starts before 10 AM because GitHub often runs schedules late.
+    # GitHub can run a timer late or drop it. 9:40 is the main one; 7:17 is an early safety net,
+    # and the last two only do something if the page has not been updated since 9 AM.
+    - cron: "17 7 * * 0,2,4,6"
+      timezone: "America/New_York"
     - cron: "40 9 * * 0,2,4,6"
+      timezone: "America/New_York"
+    - cron: "23 10 * * 0,2,4,6"
+      timezone: "America/New_York"
+    - cron: "7 11 * * 0,2,4,6"
       timezone: "America/New_York"
   push:
     branches: [main]
@@ -20,7 +27,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.page.outputs.needed }}
+    steps:
+      - name: Has the page been updated since 9 AM today?
+        id: page
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          page="https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/"
+          today=$(TZ=America/New_York date +%F)
+          needed=true
+          if [ "$EVENT" = schedule ] && curl -fsS --max-time 60 "$page?run=$GITHUB_RUN_ID" |
+              grep -Eq "\"updated\": \"${today}T(09|1[0-9]|2[0-3]):"; then
+            needed=false
+          fi
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
+
   update:
+    needs: check
+    if: needs.check.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
