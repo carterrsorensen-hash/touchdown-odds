@@ -1,7 +1,7 @@
 # Fantasy Football Model
 
 Predicts each NFL player's odds of scoring a touchdown in a given week.
-A dashboard shows the odds and how earlier ones turned out. Planned: win probabilities.
+A dashboard shows the odds, why the model gave them and how earlier ones turned out. Planned: win probabilities.
 
 ## Layout
 
@@ -50,6 +50,18 @@ python3 -m venv .venv
 .venv/bin/python tests/test_qb_leakage.py
 .venv/bin/python src/evaluate_qb.py
 ```
+
+## Playoffs
+
+Playoff games count in each player's recent form and are predicted like any other week, once the matchup and betting
+lines are known. The models learn from regular-season games only: adding playoff games made no difference in testing.
+
+## The "why" breakdown
+
+Each prediction file saves how the model reached its odds, in the `why_` columns. They start with a typical player at
+that position, then add one group of clues at a time; the last one equals the odds. `why_pass_` columns do the same for
+expected passing touchdowns. Selecting a player on the dashboard shows them. Files saved before December 26, 2026 have
+no breakdown.
 
 ## Automatic updates
 

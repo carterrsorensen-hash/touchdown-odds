@@ -2,12 +2,13 @@
 import pandas as pd
 from sklearn.metrics import brier_score_loss, log_loss
 
+from build_player_games import regular_season
 from config import PROCESSED, TEST_SEASONS, VALIDATION_SEASONS
 from models import MODELS
 
 
 def load_development():
-    table = pd.read_parquet(PROCESSED / "features.parquet")
+    table = regular_season(pd.read_parquet(PROCESSED / "features.parquet"))
     return table[table.season < min(TEST_SEASONS)]
 
 
@@ -47,7 +48,7 @@ def main():
     print("Calibration, touchdown model\n",
           calibration(predictions, "touchdown model").round(3), sep="")
 
-    availability = pd.read_parquet(PROCESSED / "availability.parquet")
+    availability = regular_season(pd.read_parquet(PROCESSED / "availability.parquet"))
     regulars = availability[availability.season.isin(VALIDATION_SEASONS)
                             & (availability.games_played_share >= 0.6)
                             & (availability.recent_snaps >= 15)]

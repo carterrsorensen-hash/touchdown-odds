@@ -9,6 +9,7 @@ Pass marks, set in advance:
 import numpy as np
 import pandas as pd
 
+from build_player_games import regular_season
 from config import PROCESSED, ROOT, TEST_SEASONS
 from evaluate import calibration, score
 from models import MODELS
@@ -41,7 +42,7 @@ def gain_interval(p):
 
 
 def main():
-    p = predict_weekly(pd.read_parquet(PROCESSED / "features.parquet"))
+    p = predict_weekly(regular_season(pd.read_parquet(PROCESSED / "features.parquet")))
     p.to_csv(OUT, index=False)
     names = list(MODELS)
     print(f"{len(p):,} player-games\n\n{score(p, names).round(4)}\n")

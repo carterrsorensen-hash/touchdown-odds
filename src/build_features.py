@@ -14,7 +14,7 @@ GOAL_LINE = 10  # yards from the end zone
 FEATURES = ["position", "recent_carries", "recent_targets", "recent_goal_line",
             "recent_tds", "recent_snaps", "games_before", "team_points", "defense_tds",
             "projected_carries", "projected_targets"]
-KEYS = ["game_id", "season", "week", "player_id", "player", "team", "opponent"]
+KEYS = ["game_id", "season", "week", "game_type", "player_id", "player", "team", "opponent"]
 
 
 def load_goal_line_chances():

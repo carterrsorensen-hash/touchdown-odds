@@ -10,6 +10,28 @@ from build_features import FEATURES
 
 NUMERIC = [f for f in FEATURES if f != "position"]
 
+# The "why" breakdown adds the clues in this order.
+WHY = {"workload": ["recent_carries", "recent_targets", "recent_snaps", "projected_carries",
+                    "projected_targets"],
+       "team_points": ["team_points"], "recent_tds": ["recent_tds"],
+       "goal_line": ["recent_goal_line"], "defense": ["defense_tds"],
+       "experience": ["games_before"]}
+
+
+def running_totals(pipeline, table, groups):
+    """The model's sum for a typical player, then after adding each group of clues.
+
+    A clue's push is its weight times its scaled value, so a typical player's pushes are zero.
+    """
+    names = [name.removeprefix("missingindicator_")
+             for name in pipeline[0].get_feature_names_out()]
+    pushes = pd.DataFrame(pipeline[:-1].transform(table) * pipeline[-1].coef_.ravel(),
+                          index=table.index).T.groupby(names).sum().T
+    totals = pd.DataFrame({"start": np.ravel(pipeline[-1].intercept_)[0]}, index=table.index)
+    for name, clues in groups.items():
+        totals[name] = totals.iloc[:, -1] + pushes[clues].sum(axis=1)
+    return totals
+
 
 class PositionRate:
     """Baseline: everyone gets the past scoring rate of his position."""
@@ -65,6 +87,12 @@ class TouchdownModel:
         for position, rows in table.groupby("position"):
             odds[rows.index] = self.by_position[position].predict_proba(rows[NUMERIC])[:, 1]
         return odds.to_numpy()
+
+    def why(self, table):
+        """Odds for a typical player at his position, then after each group of clues."""
+        parts = [running_totals(self.by_position[position], rows[NUMERIC], WHY)
+                 for position, rows in table.groupby("position")]
+        return (1 / (1 + np.exp(-pd.concat(parts)))).loc[table.index].add_prefix("why_")
 
 
 MODELS = {"position rate": PositionRate, "workload rate": WorkloadRate,

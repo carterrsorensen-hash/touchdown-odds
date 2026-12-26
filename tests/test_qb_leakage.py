@@ -13,7 +13,8 @@ def main():
     starters, passing = load_starters(), load_passing()
     original = build(starters, passing)
     when = starters.drop_duplicates("game_id").set_index("game_id")
-    for season, week in [(2018, 9), (2021, 1), (2023, 14)]:
+    for season, week in [(2018, 9), (2021, 1), (2023, 14),  # and three playoff weeks
+                         (2019, 19), (2023, 19), (2024, 21)]:
         dates = when.reindex(passing.game_id)
         future = ((dates.season > season) | ((dates.season == season) & (dates.week >= week))).to_numpy()
         fake = passing.copy()

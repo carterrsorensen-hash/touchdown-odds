@@ -11,7 +11,8 @@ import pandas as pd
 
 import build_features
 import build_qb_features
-from config import CURRENT_SEASON, PROCESSED, RAW, ROOT
+from build_player_games import load_games, regular_season
+from config import CURRENT_SEASON, PROCESSED, ROOT
 from models import TouchdownModel
 from qb_models import CHOSEN_MODEL, OUTCOMES, BettingLines
 
@@ -22,8 +23,8 @@ DETAILS = ["label", "practice", "play_chance"]
 
 def upcoming_games(now):
     """Games not started in the first week with a kickoff ahead. Games need betting lines."""
-    games = pd.read_csv(RAW / "games.csv", low_memory=False)
-    games = games[(games.season == CURRENT_SEASON) & (games.game_type == "REG")].copy()
+    games = load_games()
+    games = games[games.season == CURRENT_SEASON].copy()
     games["kickoff"] = pd.to_datetime(games.gameday + " " + games.gametime).dt.tz_localize(EASTERN)
     games = games[games.kickoff > now]
     games = games[games.week == games.week.min()]
@@ -36,7 +37,7 @@ def upcoming_games(now):
 def upcoming_players(games, starters, availability):
     """One blank row per rostered player, plus any starting QB still on the practice squad."""
     rows = availability[availability.game_id.isin(games.game_id)]
-    rows = rows[["game_id", "season", "week", "player_id", "player", "position", "team"]]
+    rows = rows[["game_id", "season", "week", "game_type", "player_id", "player", "position", "team"]]
     missing = starters[~starters.player_id.isin(rows.player_id)].assign(position="QB")
     rows = pd.concat([rows, missing[rows.columns]], ignore_index=True)
     teams = games.set_index("game_id")[["home_team", "away_team"]].loc[rows.game_id]
@@ -56,7 +57,9 @@ def predict_touchdowns(games, starters):
     saved = pd.read_parquet(PROCESSED / "features.parquet")
     pd.testing.assert_frame_equal(finished, saved, check_dtype=False)  # past rows must not change
 
-    rows["run_or_catch"] = TouchdownModel().fit(saved).predict(rows)
+    model = TouchdownModel().fit(regular_season(saved))
+    rows["run_or_catch"] = model.predict(rows)
+    rows = rows.join(model.why(rows))
     rows = rows.merge(availability[["game_id", "player_id", *DETAILS]],
                       on=["game_id", "player_id"], how="left", validate="one_to_one")
     # Teams give final injury labels a day or two before the game.
@@ -69,14 +72,15 @@ def predict_passing(games):
     """Chances of 0, 1, 2 and 3+ passing touchdowns, from the model in use and betting lines."""
     table = build_qb_features.build(build_qb_features.load_starters(),
                                     build_qb_features.load_passing())
-    finished = table[table.passing_tds.notna()]
+    finished = regular_season(table[table.passing_tds.notna()])
     rows = table[table.game_id.isin(games.game_id)].copy()
     model = CHOSEN_MODEL().fit(finished)
     rows["expected_passing_tds"] = model.expected(rows)
     rows[[f"pass_{k}" for k in OUTCOMES]] = model.predict(rows)
+    rows = rows.join(model.why(rows))
     rows["betting_lines_passing_tds"] = BettingLines().fit(finished).expected(rows)
-    return rows.drop(columns=["season", "week", "player", "team", "opponent", "passing_tds",
-                              "team_points"])
+    return rows.drop(columns=["season", "week", "game_type", "player", "team", "opponent",
+                              "passing_tds", "team_points"])
 
 
 def predict(games, now):

@@ -1,6 +1,6 @@
 """Build data/processed/player_games.parquet.
 
-One row per offensive player per regular-season game with at least one offensive snap.
+One row per offensive player per game, playoffs included, with at least one offensive snap.
 `scored` is 1 if he had a rushing or receiving touchdown, otherwise 0.
 
 carries, targets, touchdowns and offense_snaps describe the game itself, so they
@@ -8,7 +8,7 @@ must not be used to predict that same game.
 """
 import pandas as pd
 
-from config import POSITIONS, PROCESSED, RAW, SEASONS
+from config import FIRST_SEASON, POSITIONS, PROCESSED, RAW, SEASONS
 
 STATS = ["carries", "targets", "rushing_tds", "receiving_tds"]
 
@@ -21,11 +21,24 @@ def load(name, columns):
     )
 
 
+def load_games():
+    """The schedule, playoffs included. Playoff games wait until both teams are known."""
+    games = pd.read_csv(RAW / "games.csv", low_memory=False)
+    games = games[games.season >= FIRST_SEASON]
+    teams = games[games.game_type == "REG"].home_team.unique()
+    return games[games.home_team.isin(teams) & games.away_team.isin(teams)]
+
+
+def regular_season(table):
+    """The models learn only from these games. Playoff games still count as recent form."""
+    return table[table.game_type == "REG"]
+
+
 def load_snaps():
     """Players with an offensive snap, including those with no carry or target."""
     snaps = load("snap_counts", ["game_id", "season", "week", "game_type", "player",
                                  "pfr_player_id", "position", "team", "opponent", "offense_snaps"])
-    return snaps[(snaps.game_type == "REG") & (snaps.offense_snaps > 0)]
+    return snaps[snaps.offense_snaps > 0]
 
 
 def add_ids_and_positions(snaps):

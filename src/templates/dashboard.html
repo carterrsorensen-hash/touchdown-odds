@@ -14,7 +14,7 @@ body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,-a
 main{max-width:960px;margin:0 auto;padding:56px 24px 64px}
 h1,h2,p{margin:0}
 h1{font-size:32px;line-height:1.2;font-weight:650;letter-spacing:-.02em}
-h2{font-size:20px;line-height:1.3;font-weight:650;letter-spacing:-.01em}
+h3{margin:32px 0 0;font-size:16px;font-weight:650}h2{font-size:20px;line-height:1.3;font-weight:650;letter-spacing:-.01em}
 section{margin-top:64px}
 .sub,.note{color:var(--ink2);max-width:68ch}.sub{margin-top:4px}.note{font-size:14px;margin-top:16px}
 #late{margin-top:12px;font-weight:600}
@@ -28,7 +28,7 @@ select{border:1px solid var(--line);background:var(--page);padding:7px 10px;max-
 .more{margin-top:16px;padding:7px 0;color:var(--accent);font-weight:600}
 @media(hover:hover){.tabs button:hover{color:var(--ink)}.more:hover{text-decoration:underline;text-underline-offset:3px}select:hover{border-color:var(--ink2)}}
 button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-[hidden]{display:none!important}
+[hidden]{display:none!important}.hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 table{border-collapse:collapse;width:100%;margin-top:16px;font-variant-numeric:tabular-nums}
 th{font-size:13px;font-weight:400;color:var(--ink2);text-align:left;vertical-align:bottom;padding:8px 20px 8px 0;border-bottom:1px solid var(--line)}
@@ -39,6 +39,11 @@ th:last-child,td:last-child{padding-right:0}
 td.odds,td.main{font-size:16px;font-weight:650}
 .odds div{display:flex;align-items:center;gap:12px}.odds i{width:96px;height:4px;border-radius:2px;background:var(--track);overflow:hidden}.odds i span{display:block;height:100%;background:var(--accent)}
 .quiet{color:var(--ink2)}.flag{font-weight:600}.hit{color:var(--accent);font-weight:600}
+.open{display:block;width:32px;height:32px;margin:-6px 0 -6px auto;padding:0}.open::before{content:"";display:block;width:7px;height:7px;margin:0 auto;border:solid var(--ink2);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.open[aria-expanded=true]::before{transform:translateY(2px) rotate(225deg)}
+.can{cursor:pointer}.can.on>td{border-bottom-color:transparent}
+.why>td{padding:0 0 20px}.steps{max-width:600px;margin:0}.steps th,.steps td{padding:6px 20px 6px 0}.steps td{font-size:14px;border:0}.steps th:last-child,.steps td:last-child{padding-right:0}.steps tr:last-child td{font-weight:650}
+.why .note{margin-top:8px}
 .facts{margin:16px 0 0}.facts p+p{margin-top:4px}.facts b{font-weight:650}
 ul{margin:12px 0 0;padding-left:20px;max-width:68ch}li+li{margin-top:8px}
 footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--ink2)}
@@ -47,12 +52,15 @@ footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-si
   main{padding:32px 16px 48px}h1{font-size:27px}section{margin-top:48px}
   .filters{margin-top:24px}.filters>div{width:100%}.tabs{gap:4px!important}.tabs button{flex:1;padding:10px 0}
   select{flex:1;min-width:0;min-height:44px;font-size:16px}#week{flex:0 0 auto}.more{min-height:44px}
-  .rows,.rows tbody{display:block}.rows thead{display:none}
-  .rows tr{display:flex;flex-wrap:wrap;gap:0 14px;padding:12px 0;border-bottom:1px solid var(--line)}
-  .rows td{display:block;padding:0;border:0;font-size:14px;text-align:left;order:2}
+  .rows,.rows>tbody{display:block}.rows>thead{display:none}
+  .rows>tbody>tr{display:flex;flex-wrap:wrap;gap:0 14px;padding:12px 0;border-bottom:1px solid var(--line)}
+  .rows>tbody>tr.on{border-bottom:0}.rows>tbody>tr.why{padding:0 0 16px}
+  .rows>tbody>tr>td{display:block;padding:0;border:0;font-size:14px;text-align:left;order:2}.rows>tbody>tr.why>td{flex:1 0 100%}
+  .steps th:not(:last-child),.steps td:not(:last-child){padding-right:10px}
   .rows td.who{flex:0 0 calc(100% - 84px);order:0;margin-bottom:4px}.rows td.odds,.rows td.main{flex:0 0 70px;order:1;font-size:19px;text-align:right}.odds div{display:block}.odds i{display:none}
   #games td.who{flex-basis:calc(100% - 144px)}#games td.main{flex-basis:130px;font-size:16px}
-  .rows td:empty{display:none}
+  .whys td.who{flex-basis:calc(100% - 128px)}.rows>tbody>tr>td.arrow{flex:0 0 30px;order:1}.open{width:44px;height:44px;margin:-9px -7px}
+  .rows>tbody>tr>td:empty:not(.arrow){display:none}
   .rows td[data-l]::before{content:attr(data-l) " ";color:var(--ink2)}
   #record th,#record td{padding-right:12px}#record th:last-child,#record td:last-child{padding-right:0}}
 @media print{.filters,.more{display:none}}
@@ -72,7 +80,7 @@ footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-si
 
 <section style="margin-top:32px">
   <h2>Players</h2>
-  <p class="sub">Chance to run or catch at least one touchdown, if he plays.</p>
+  <p class="sub">Chance to run or catch at least one touchdown, if he plays. Select a player to see why.</p>
   <div id="players"></div>
   <button type="button" class="more" id="more"></button>
   <p class="note" id="players-note"></p>
@@ -80,7 +88,7 @@ footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-si
 
 <section>
   <h2>Quarterback passing</h2>
-  <p class="sub">Touchdown passes expected from each starter, and his chance of throwing 0, 1, 2 or 3+.</p>
+  <p class="sub">Touchdown passes expected from each starter, and his chance of throwing 0, 1, 2 or 3+. Select one to see why.</p>
   <div id="passers"></div>
   <p class="note" id="passers-note"></p>
 </section>
@@ -112,15 +120,46 @@ const who = (name, detail) => [el('b', { textContent: name }), el('small', { tex
 const list = names => new Intl.ListFormat('en').format(names);
 
 // Each column is [heading, cell class, function giving the cell's text or nodes, the label phones show before it].
-function table(columns, rows, className = 'rows') {
+// With why, rows that have a saved breakdown open to show it.
+function table(columns, rows, className = 'rows', why) {
+  if (why && rows.some(r => r.why)) { columns = [...columns, [mark('Why', 'hide'), 'arrow', () => []]]; className += ' whys'; }
   const cell = (tag, c, content) => { const n = el(tag, { className: c[1] }); n.append(...[content].flat()); return n; };
   return el('table', { className }, el('thead', {}, el('tr', {}, ...columns.map(c => Object.assign(cell('th', c, c[0]), { scope: 'col' })))),
-    el('tbody', {}, ...rows.map(r => el('tr', {}, ...columns.map(c => { const n = cell('td', c, c[2](r)); if (c[3]) n.dataset.l = c[3]; return n; })))));
+    el('tbody', {}, ...rows.flatMap(r => {
+      const row = el('tr', {}, ...columns.map(c => { const n = cell('td', c, c[2](r)); if (c[3]) n.dataset.l = c[3]; return n; }));
+      return why && r.why ? [row, addWhy(row, r, why, columns.length)] : [row];
+    })));
 }
+
+// A closed row under a prediction. Clicking anywhere on the prediction opens it; the button serves keyboards and screen readers.
+let made = 0;
+function addWhy(row, r, why, span) {
+  const cell = el('td', { colSpan: span }), detail = el('tr', { className: 'why', id: `why-${++made}`, hidden: true }, cell);
+  const button = el('button', { type: 'button', className: 'open' });
+  button.setAttribute('aria-label', `Why ${why.show(r.why.totals.at(-1))} for ${r.player}`);
+  button.setAttribute('aria-controls', detail.id); button.setAttribute('aria-expanded', false);
+  row.classList.add('can'); row.lastChild.append(button);
+  row.onclick = e => {
+    if (!button.contains(e.target) && String(getSelection())) return; // selecting text is not a click
+    if (!cell.firstChild) cell.append(steps(r, why), el('p', { className: 'note', textContent: 'This shows why the model gave the number. Similar clues share the credit.' }));
+    detail.hidden = !detail.hidden; row.classList.toggle('on', !detail.hidden); button.setAttribute('aria-expanded', !detail.hidden);
+  };
+  return detail;
+}
+function steps(r, why) {
+  const shown = r.why.totals.map(why.show), value = t => parseFloat(t);
+  const change = i => { const d = value(shown[i]) - value(shown[i - 1]), size = Math.abs(d).toFixed(why.digits); return +size === 0 ? '0' : (d > 0 ? '+' : '−') + size; };
+  const lines = [[`Typical ${POSITIONS[r.position || 'QB']}`, '', '', shown[0]], ...why.clues.map((clue, i) => [clue, typeof r.why.numbers[i] === 'number' ? r.why.numbers[i].toFixed(1) : r.why.numbers[i], change(i + 1), shown[i + 1]])];
+  return table([[`Why ${shown.at(-1)}`, '', l => l[0]], ['His number', '', l => l[1]], ['Change', 'n', l => l[2]], [why.total, 'n', l => l[3]]], lines, 'steps');
+}
+const POSITIONS = { QB: 'quarterback', RB: 'running back', WR: 'receiver', TE: 'tight end' };
+const WHY_ODDS = { show: pct, digits: 0, total: 'Odds', clues: ['Expected workload', "Team's expected points", 'Recent touchdowns', 'Work near the goal line', "Opponent's defense", 'Experience'] };
+const WHY_PASSING = { show: v => v.toFixed(1), digits: 1, total: 'Expected', clues: ["Team's expected points", 'Touchdown passes, last 16 starts', 'Recent throws', "Opponent's defense"] };
+const NO_WHY = ' Rows without an arrow were saved before breakdowns were added.', someLack = rows => rows.some(r => !r.why) ? NO_WHY : '';
 
 const LIMIT = 25, HOUR = 36e5, loaded = Date.now();
 const when = (d, opts) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', weekday: 'short', ...opts }).format(new Date(d));
-const byId = Object.fromEntries(D.games.map(g => [g.id, g])), nameOf = g => `${g.away} at ${g.home}`;
+const byId = Object.fromEntries(D.games.map(g => [g.id, g])), nameOf = g => `${g.away} at ${g.home}`, weekName = w => D.rounds[w] || `Week ${w}`;
 const matchup = r => { const g = byId[r.game]; return r.team === g.away ? nameOf(g) : `${g.home} vs. ${g.away}`; };
 let week = D.weeks.at(-1), game = '', position = 'All', showAll = false;
 
@@ -138,16 +177,18 @@ if (Date.now() > due + 2 * HOUR) { $('late').hidden = false; $('late').textConte
 // A copy opened from disk cannot refresh itself, so reload it when someone comes back to it.
 if (location.protocol === 'file:') document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - loaded > HOUR / 2) location.reload(); });
 
-const status = g => g.finished || g.score ? (g.predicted ? 'Final' : 'Final, no odds saved') : new Date(g.kickoff) < Date.now() ? 'Started' : !g.predicted ? (g.points ? 'Not predicted yet' : 'Waiting for betting lines') : g.final ? 'Injury labels final' : 'Injury labels pending';
+const status = g => g.finished || g.score ? (g.predicted ? 'Final' : 'Final, no odds saved') : g.kickoff && new Date(g.kickoff) < Date.now() ? 'Started' : !g.predicted ? (g.points ? 'Not predicted yet' : 'Waiting for betting lines') : g.final ? 'Injury labels final' : 'Injury labels pending';
 const inView = r => byId[r.game].week === week && (!game || r.game === game);
 
+const PLAYERS_NOTE = 'Players with less than a 50% chance to play, and backup quarterbacks, are left out. Carries + targets is his expected work. "Pending" means his team has not given its final injury label.';
 function drawPlayers() {
   const all = D.players.filter(r => inView(r) && (position === 'All' || r.position === position)), rows = showAll ? all : all.slice(0, LIMIT);
   const odds = r => { const fill = el('span'); fill.style.width = r.odds * 100 + '%'; return el('div', {}, pct(r.odds), el('i', {}, fill)); };
   $('players').replaceChildren(table([['Player', 'who', r => who(r.player, `${r.position}, ${matchup(r)}`)], ['Odds', 'odds', odds],
     ...(all.some(r => r.result) ? [['Result', '', r => r.result === 'Scored' ? mark('✓ Scored', 'hit') : r.result ? mark(r.result, 'quiet') : []]] : []),
     ['Injury report', '', r => mark(r.status, /^No/.test(r.status) ? 'quiet' : 'flag')], ['Chance to play', 'n', r => r.chance, 'Chance to play'],
-    ['Carries + targets', 'n', r => r.work.toFixed(0), 'Carries + targets'], ['Team points', 'n', r => r.points.toFixed(1), 'Team points']], rows));
+    ['Carries + targets', 'n', r => r.work.toFixed(0), 'Carries + targets'], ['Team points', 'n', r => r.points.toFixed(1), 'Team points']], rows, 'rows', WHY_ODDS));
+  $('players-note').textContent = PLAYERS_NOTE + someLack(all);
   $('more').hidden = all.length <= LIMIT;
   $('more').textContent = showAll ? `Show top ${LIMIT}` : `Show all ${all.length}`;
 }
@@ -156,13 +197,13 @@ function drawPassers() {
   $('passers').replaceChildren(table([['Quarterback', 'who', r => who(r.player + (r.few ? '*' : ''), matchup(r))], ['Expected', 'n main', r => r.expected.toFixed(1)],
     ...(rows.some(r => r.finished) ? [['Threw', 'n', r => String(r.threw ?? (r.finished ? 'Did not start' : '–')), 'Threw']] : []),
     ...['0', '1', '2', '3+'].map((o, i) => [o, 'n', r => pct(r.chances[i]), o + ':']),
-    ['Runs or catches one', 'n', r => pct(r.run), 'Runs or catches one'], ['Any touchdown', 'n', r => pct(r.any), 'Any touchdown'], ['Team points', 'n', r => r.points.toFixed(1), 'Team points']], rows));
-  $('passers-note').textContent = (few.length ? `* Little to go on: ${list(few.map(r => `${r.player} (${r.starts} earlier start${r.starts === 1 ? '' : 's'})`))}. ` : '') + '"Any touchdown" means he throws, runs or catches at least one.';
+    ['Runs or catches one', 'n', r => pct(r.run), 'Runs or catches one'], ['Any touchdown', 'n', r => pct(r.any), 'Any touchdown'], ['Team points', 'n', r => r.points.toFixed(1), 'Team points']], rows, 'rows', WHY_PASSING));
+  $('passers-note').textContent = (few.length ? `* Little to go on: ${list(few.map(r => `${r.player} (${r.starts} earlier start${r.starts === 1 ? '' : 's'})`))}. ` : '') + '"Any touchdown" means he throws, runs or catches at least one.' + someLack(rows);
 }
 function drawGames() {
   const games = D.games.filter(g => g.week === week);
   $('game').replaceChildren(el('option', { value: '', textContent: 'All games' }), ...games.filter(g => g.predicted).map(g => el('option', { value: g.id, textContent: nameOf(g) })));
-  $('games').replaceChildren(table([['Game', 'who', g => who(nameOf(g), when(g.kickoff))],
+  $('games').replaceChildren(table([['Game', 'who', g => who(nameOf(g), g.kickoff ? when(g.kickoff) : 'Time not set')],
     ['Points', 'n main', g => g.score ? g.score.join(' – ') : g.points ? g.points.map(v => v.toFixed(1)).join(' – ') : '–'], ['Status', 'n quiet', status]], games));
 }
 function drawCautions() {
@@ -177,10 +218,15 @@ function drawCautions() {
   ].filter(Boolean).map(t => el('li', { textContent: t })));
 }
 function drawRecord() {
-  const R = D.record, host = $('record');
-  if (!R) { host.append(el('p', { className: 'sub', textContent: 'No predicted game has finished yet. Results appear at the first update after a game ends.' })); return; }
+  const host = $('record'), { regular, playoffs } = D.record;
+  if (!regular && !playoffs) { host.append(el('p', { className: 'sub', textContent: 'No predicted game has finished yet. Results appear at the first update after a game ends.' })); return; }
+  host.append(el('p', { className: 'sub', textContent: 'Only odds saved before kickoff count, and only for players who played.' }));
+  if (regular) { if (playoffs) host.append(el('h3', { textContent: 'Regular season' })); showRecord(host, regular); }
+  if (playoffs) { host.append(el('h3', { textContent: 'Playoffs' })); showRecord(host, playoffs); }
+}
+function showRecord(host, R) {
   const fact = (big, text) => el('p', {}, el('b', { textContent: big }), ' ' + text);
-  host.append(el('p', { className: 'sub', textContent: 'Only odds saved before kickoff count, and only for players who played.' }), el('div', { className: 'facts' },
+  host.append(el('div', { className: 'facts' },
     fact(`${R.scored} of ${R.players}`, `players ran or caught one in. The odds expected ${R.expected.toFixed(0)}.`),
     ...(R.top ? [fact(`${R.top[0]} of ${R.top[1]}`, `top-20 picks scored, in finished weeks. The test rate was ${pct(D.test_rate)}.`)] : []),
     ...(R.passing ? [fact(R.passing.actual, `passing touchdowns by ${R.passing.n} starters. The model expected ${R.passing.expected.toFixed(0)}.`)] : [])),
@@ -188,18 +234,17 @@ function drawRecord() {
     el('p', { className: 'note', textContent: (R.passing ? `Passing model against betting lines alone, by log loss (lower is better): ${R.passing.model.toFixed(3)} and ${R.passing.lines.toFixed(3)}. ` : '') + 'A few weeks of results are mostly luck, so expect these to swing.' }));
 }
 function draw() {
-  $('title').textContent = `Week ${week} touchdown odds`;
+  $('title').textContent = `${weekName(week)} touchdown odds`;
   drawGames(); drawPlayers(); drawPassers(); drawCautions();
 }
 
 for (const p of ['All', 'QB', 'RB', 'WR', 'TE']) $('positions').append(el('button', { type: 'button', textContent: p, onclick: () => { position = p; showAll = false; press(); drawPlayers(); } }));
 const press = () => { for (const b of $('positions').children) b.setAttribute('aria-pressed', b.textContent === position); };
-D.weeks.slice().reverse().forEach(w => $('week').append(el('option', { value: w, textContent: `Week ${w}` })));
+D.weeks.slice().reverse().forEach(w => $('week').append(el('option', { value: w, textContent: weekName(w) })));
 $('week').hidden = D.weeks.length < 2;
 $('week').onchange = e => { week = +e.target.value; game = ''; showAll = false; draw(); };
 $('game').onchange = e => { game = e.target.value; showAll = false; drawPlayers(); drawPassers(); };
 $('more').onclick = () => { showAll = !showAll; drawPlayers(); };
-$('players-note').textContent = 'Players with less than a 50% chance to play, and backup quarterbacks, are left out. Carries + targets is his expected work. "Pending" means his team has not given its final injury label.';
 press(); draw(); drawRecord();
 </script>
 </body>

@@ -20,7 +20,8 @@ RESULTS = ["carries", "targets", "rushing_tds", "receiving_tds", "offense_snaps"
 def main():
     player_games, goal_line, games, availability = load_inputs()
     original = build(player_games, goal_line, games, availability)
-    for season, week in [(2018, 9), (2021, 1), (2023, 14)]:
+    for season, week in [(2018, 9), (2021, 1), (2023, 14),  # and three playoff weeks
+                         (2019, 19), (2023, 19), (2024, 21)]:
         fake = player_games.copy()
         future = (fake.season > season) | ((fake.season == season) & (fake.week >= week))
         rng = np.random.default_rng(0)

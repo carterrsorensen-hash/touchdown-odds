@@ -10,8 +10,8 @@ corrected by data/manual/starter_corrections.csv.
 import numpy as np
 import pandas as pd
 
-from build_player_games import load
-from config import FIRST_SEASON, MANUAL, MOVED_TEAMS, PROCESSED, RAW, SEASONS, WINDOW
+from build_player_games import load, load_games
+from config import MANUAL, MOVED_TEAMS, PROCESSED, RAW, SEASONS, WINDOW
 
 NEAR_GOAL = 10     # yards from the end zone
 LONG_WINDOW = 16   # about a season of starts
@@ -47,11 +47,10 @@ def add_corrections(starters):
 
 
 def load_starters():
-    games = pd.read_csv(RAW / "games.csv", low_memory=False)
-    games = games[(games.game_type == "REG") & (games.season >= FIRST_SEASON)]
+    games = load_games()
     sides = []
     for side, other, sign in (("home", "away", 1), ("away", "home", -1)):
-        part = games[["game_id", "season", "week"]].copy()
+        part = games[["game_id", "season", "week", "game_type"]].copy()
         part["team"], part["opponent"] = games[f"{side}_team"], games[f"{other}_team"]
         part["player_id"], part["player"] = games[f"{side}_qb_id"], games[f"{side}_qb_name"]
         part["team_points"] = (games.total_line + sign * games.spread_line) / 2
@@ -110,7 +109,7 @@ def build(starters, passing):
     rows = rows.merge(totals.reset_index().rename(columns={"opponent_team": "defense"}),
                       on=["game_id", "defense"], how="left", validate="one_to_one")
     rows["defense_passing_tds"] = previous_average(rows, "defense", "allowed", WINDOW)
-    return rows[["game_id", "season", "week", "player_id", "player", "team", "opponent",
+    return rows[["game_id", "season", "week", "game_type", "player_id", "player", "team", "opponent",
                  *QB_FEATURES, "passing_tds"]]
 
 

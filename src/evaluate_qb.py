@@ -13,6 +13,7 @@ import sys
 import numpy as np
 import pandas as pd
 
+from build_player_games import regular_season
 from config import PROCESSED, ROOT, TEST_SEASONS, VALIDATION_SEASONS
 from models import TouchdownModel
 from qb_models import MODELS, OUTCOMES
@@ -84,6 +85,7 @@ def main():
     test = "--test" in sys.argv
     qbs = pd.read_parquet(PROCESSED / "qb_features.parquet").dropna(subset=["passing_tds"])
     players = pd.read_parquet(PROCESSED / "features.parquet")
+    qbs, players = regular_season(qbs), regular_season(players)
     if not test:
         qbs, players = (t[t.season < min(TEST_SEASONS)] for t in (qbs, players))
     p = predict(qbs, players, TEST_SEASONS if test else VALIDATION_SEASONS, weekly=test)

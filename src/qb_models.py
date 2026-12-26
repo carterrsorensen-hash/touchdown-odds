@@ -6,6 +6,8 @@ from sklearn.linear_model import PoissonRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
+from models import running_totals
+
 OUTCOMES = ["0", "1", "2", "3+"]
 # Four clues scored as well as all nine in qb_features.parquet, so the simpler set is used.
 CLUES = ["team_points", "season_passing_tds", "recent_attempts", "defense_passing_tds"]
@@ -37,6 +39,12 @@ class PassingModel:
 
     def predict(self, table):
         return count_chances(self.expected(table))
+
+    def why(self, table):
+        """Expected touchdowns for a typical quarterback, then after each clue."""
+        totals = running_totals(self.pipeline, table[self.features],
+                                {clue: [clue] for clue in self.features})
+        return np.exp(totals).add_prefix("why_pass_")
 
 
 class LeagueAverage:

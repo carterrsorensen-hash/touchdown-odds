@@ -93,3 +93,19 @@ simpler. It has not been shown to be more accurate.
 
 Replaces the decision above. `CHOSEN_MODEL` is now `PassingModel`. The two tied on 2025-2026, so this is a preference,
 not an accuracy gain. Record both on future games to see whether either is better.
+
+# Follow-up check: playoffs (2026-12-26)
+
+Each playoff round from 2019 to 2025, trained on earlier regular-season games: 89 games, 2,131 player-games. The design
+did not change.
+
+| Model | Log loss |
+| --- | --- |
+| Position rate | 0.4771 |
+| Workload rate | 0.4109 |
+| Touchdown model | 0.4054 |
+| Touchdown model, also trained on playoff games | 0.4054 |
+
+Predicted 18.2%, actual 18.4%. Passing touchdowns: 1.6 expected and 1.6 actual per start.
+
+Playoff games now count in recent form. Training still uses regular-season games only.

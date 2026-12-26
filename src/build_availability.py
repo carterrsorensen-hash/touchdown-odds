@@ -12,8 +12,8 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from build_player_games import load
-from config import FIRST_SEASON, MOVED_TEAMS, POSITIONS, PROCESSED, RAW, WINDOW
+from build_player_games import load, load_games, regular_season
+from config import MOVED_TEAMS, POSITIONS, PROCESSED, WINDOW
 
 # INA (inactive) is announced about 90 minutes before kickoff and gives away the answer,
 # so inactive players are kept and treated the same as active ones.
@@ -27,10 +27,9 @@ def time_key(table):
 
 
 def load_schedule():
-    """One row per team per regular-season game, including games not yet played."""
-    games = pd.read_csv(RAW / "games.csv", low_memory=False)
-    games = games[(games.game_type == "REG") & (games.season >= FIRST_SEASON)]
-    sides = [games[["game_id", "season", "week", f"{side}_team"]]
+    """One row per team per game, including games not yet played."""
+    games = load_games()
+    sides = [games[["game_id", "season", "week", "game_type", f"{side}_team"]]
              .rename(columns={f"{side}_team": "team"}) for side in ("home", "away")]
     schedule = pd.concat(sides).sort_values(["season", "week"], ignore_index=True)
     schedule["club"] = schedule.team.replace(MOVED_TEAMS)
@@ -38,32 +37,38 @@ def load_schedule():
     return schedule
 
 
-def carry_roster_forward(roster):
-    """Copy the newest roster into the following week, whose own roster is posted later."""
-    season = roster.season.max()
-    week = roster[roster.season == season].week.max()
-    newest = roster[(roster.season == season) & (roster.week == week)]
-    return pd.concat([roster, newest.assign(week=week + 1)], ignore_index=True)
+def carry_roster_forward(roster, schedule):
+    """Copy each team's newest roster into its later games, whose own rosters are posted later.
+
+    A team has no roster in a week off, so its newest one can be older than other teams'.
+    """
+    now = roster[roster.season == roster.season.max()]
+    newest = now[now.week == now.groupby("team").week.transform("max")]
+    games = schedule[schedule.season == roster.season.max()][["team", "week"]]
+    later = newest.merge(games.rename(columns={"week": "next_week"}), on="team")
+    later = later[later.next_week > later.week].sort_values("week", kind="stable")
+    later["week"] = later.pop("next_week").astype(roster.week.dtype)
+    # A player who changed teams belongs to the one that listed him last.
+    later = later.drop_duplicates(["season", "week", "player_id"], keep="last")
+    return pd.concat([roster, later], ignore_index=True)
 
 
 def load_roster(schedule):
     roster = load("roster_weekly", ["season", "week", "team", "gsis_id", "full_name",
-                                    "position", "status", "game_type"])
+                                    "position", "status"])
     roster["position"] = roster.position.replace({"FB": "RB", "HB": "RB"})
-    roster = roster[(roster.game_type == "REG") & roster.position.isin(POSITIONS)
-                    & roster.status.isin(ON_TEAM) & roster.gsis_id.notna()]
+    roster = roster[roster.position.isin(POSITIONS) & roster.status.isin(ON_TEAM)
+                    & roster.gsis_id.notna()]
     roster = (roster.rename(columns={"gsis_id": "player_id", "full_name": "player"})
               .drop_duplicates(["season", "week", "player_id"]))
-    roster = carry_roster_forward(roster)
-    return roster.drop(columns=["status", "game_type"]).merge(
+    roster = carry_roster_forward(roster, schedule)
+    return roster.drop(columns="status").merge(
         schedule, on=["season", "week", "team"], validate="many_to_one")
 
 
 def add_injury_report(rows):
-    report = load("injuries", ["season", "week", "gsis_id", "game_type", "report_status",
-                               "practice_status"])
-    report = report[report.game_type == "REG"].drop_duplicates(["season", "week", "gsis_id"],
-                                                               keep="last")
+    report = load("injuries", ["season", "week", "gsis_id", "report_status", "practice_status"])
+    report = report.drop_duplicates(["season", "week", "gsis_id"], keep="last")
     report["label"] = report.report_status.where(
         report.report_status.isin(["Out", "Doubtful", "Questionable"]), "Listed, no label")
     report["practice"] = (report.practice_status.fillna("").str.extract(r"^(Full|Limited|Did Not)")[0]
@@ -108,7 +113,7 @@ def add_play_chance(rows, player_games):
     rows["play_chance"] = np.nan
     first = rows.season.min()
     for season in rows.season.unique():
-        train = rows[finished & (rows.season < max(season, first + 1))]
+        train = regular_season(rows[finished & (rows.season < max(season, first + 1))])
         model = make_pipeline(
             make_column_transformer((OneHotEncoder(handle_unknown="ignore"), CATEGORIES),
                                     (StandardScaler(), NUMBERS)),

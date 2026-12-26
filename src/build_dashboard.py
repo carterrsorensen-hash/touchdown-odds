@@ -9,16 +9,21 @@ from datetime import datetime
 import numpy as np
 import pandas as pd
 
-from config import CURRENT_SEASON, PROCESSED, RAW, ROOT, UPDATE_DAYS, UPDATE_HOUR
+from build_player_games import load_games
+from config import CURRENT_SEASON, PROCESSED, ROOT, UPDATE_DAYS, UPDATE_HOUR
 from final_test import MODEL, OUT
+from models import WHY
 from predict_week import EASTERN, PREDICTIONS
-from qb_models import OUTCOMES, count_chances
+from qb_models import CLUES, OUTCOMES, count_chances
 
 TEMPLATE = ROOT / "src" / "templates" / "dashboard.html"
 PAGE = ROOT / "output" / "dashboard.html"
 LIKELY = 0.5      # players less likely than this to play are left off the page
 FEW_STARTS = 5    # quarterbacks with fewer starts get a warning
 BANDS = [0, 0.1, 0.25, 0.5, 1]
+ROUNDS = {"WC": "Wild Card", "DIV": "Divisional", "CON": "Conference", "SB": "Super Bowl"}
+WHY_ODDS = ["why_start", *(f"why_{name}" for name in WHY)]
+WHY_PASSING = ["why_pass_start", *(f"why_pass_{clue}" for clue in CLUES)]
 
 
 def load_predictions(folder):
@@ -66,6 +71,42 @@ def outcome(row):
     return "Did not play" if pd.isna(row.scored) else "Scored" if row.scored else "No TD"
 
 
+def count(number, one, many):
+    text = f"{number:.0f}"
+    return f"{text} {one if text == '1' else many}"
+
+
+def why_player(row):
+    """The saved breakdown: his number for each clue, then the running totals.
+
+    Predictions saved before breakdowns existed have none.
+    """
+    if pd.isna(row["why_start"]):
+        return None
+    work = (count(row["projected_carries"], "carry", "carries") + ", "
+            + count(row["projected_targets"], "target", "targets"))
+    recent = [work, f"{row['recent_tds']:.1f} a game", f"{row['recent_goal_line']:.1f} a game"]
+    if pd.isna(row["recent_tds"]):
+        recent = ["No earlier games"] * 3
+    defense = ("Unknown" if pd.isna(row["defense_tds"]) else
+               f"Allows {row['position']}s {row['defense_tds']:.1f} a game")
+    return {"numbers": [recent[0], row["team_points"], *recent[1:], defense,
+                        count(row["games_before"], "game", "games")],
+            "totals": [round(row[c], 4) for c in WHY_ODDS]}
+
+
+def why_passer(row):
+    if pd.isna(row["why_pass_start"]):
+        return None
+    recent = [f"{row['season_passing_tds']:.1f} a game", f"{row['recent_attempts']:.0f} a game"]
+    if pd.isna(row["season_passing_tds"]):
+        recent = ["No earlier starts"] * 2
+    defense = ("Unknown" if pd.isna(row["defense_passing_tds"]) else
+               f"Allows {row['defense_passing_tds']:.1f} a game")
+    return {"numbers": [row["team_points"], *recent, defense],
+            "totals": [round(row[c], 3) for c in WHY_PASSING]}
+
+
 def describe(rows):
     # A starter called up from the practice squad has no roster entry, so no injury details.
     rows[["label", "practice"]] = rows[["label", "practice"]].fillna("Not listed")
@@ -78,10 +119,8 @@ def describe(rows):
     return rows[shown].sort_values("run_or_catch", ascending=False)
 
 
-def game_list(season, weeks, rows):
+def game_list(games, rows):
     """Every game of the weeks shown, including any that have no saved odds."""
-    games = pd.read_csv(RAW / "games.csv", low_memory=False)
-    games = games[(games.season == season) & (games.game_type == "REG") & games.week.isin(weeks)]
     games = games.assign(kickoff=pd.to_datetime(games.gameday + " " + games.gametime)
                          .dt.tz_localize(EASTERN)).sort_values(["kickoff", "game_id"])
     saved = rows.drop_duplicates("game_id").set_index("game_id")
@@ -90,7 +129,7 @@ def game_list(season, weeks, rows):
         known = g.game_id in saved.index
         listed.append({
             "id": g.game_id, "week": g.week, "away": g.away_team, "home": g.home_team,
-            "kickoff": g.kickoff.isoformat(),
+            "kickoff": None if pd.isna(g.kickoff) else g.kickoff.isoformat(),
             "points": None if pd.isna(g.total_line + g.spread_line) else
             [(g.total_line - g.spread_line) / 2, (g.total_line + g.spread_line) / 2],
             "score": None if pd.isna(g.home_score) else [int(g.away_score), int(g.home_score)],
@@ -105,7 +144,8 @@ def live_record(rows):
     if done.empty:
         return None
     # Only weeks with every predicted game finished, so the top 20 is a fair list.
-    complete = rows.groupby("week").finished.transform("all")
+    # Playoff rounds have too few players for one.
+    complete = rows.groupby("week").finished.transform("all") & (rows.game_type == "REG")
     top = (rows[complete & rows.scored.notna()].groupby("week").head(20))
     band = pd.cut(done.run_or_catch, BANDS, labels=["Under 10%", "10–25%", "25–50%", "Over 50%"])
     bands = done.groupby(band, observed=True).agg(n=("scored", "size"), said=("run_or_catch", "mean"),
@@ -132,8 +172,14 @@ def make_data(folder, now):
     predictions = add_results(load_predictions(folder))
     season = CURRENT_SEASON
     predictions = predictions[predictions.season == season]
+    games = load_games()
+    games = games[(games.season == season) & games.week.isin(predictions.week)]
+    # Older prediction files have no game_type or breakdown columns.
+    predictions["game_type"] = predictions.game_id.map(games.set_index("game_id").game_type)
+    predictions = predictions.reindex(columns=predictions.columns.union(WHY_ODDS + WHY_PASSING))
     rows = describe(predictions)
     weeks = sorted(int(w) for w in rows.week.unique())
+    playoffs = games[games.game_type != "REG"]
     test = pd.read_csv(OUT)
     top = test.sort_values(MODEL, ascending=False, kind="stable").groupby(["season", "week"]).head(20)
     passers = rows[rows.starting_qb].sort_values("expected_passing_tds", ascending=False)
@@ -141,19 +187,25 @@ def make_data(folder, now):
     return {
         "season": season, "weeks": weeks, "updated": now.isoformat(timespec="minutes"),
         "schedule": {"days": UPDATE_DAYS, "hour": UPDATE_HOUR},
-        "test_rate": top.scored.mean(), "record": live_record(rows),
-        "games": game_list(season, weeks, rows),
-        "players": [{"game": r.game_id, "player": r.player, "position": r.position, "team": r.team,
-                     "status": r.status, "chance": r.chance, "points": r.team_points,
-                     "work": np.nan_to_num(r.projected_carries + r.projected_targets),
-                     "odds": round(r.run_or_catch, 4), "result": number(r.result)}
-                    for r in rows.itertuples()],
+        "rounds": {int(w): ROUNDS[kind] for w, kind in zip(playoffs.week, playoffs.game_type)},
+        "test_rate": top.scored.mean(),
+        "record": {"regular": live_record(rows[rows.game_type == "REG"]),
+                   "playoffs": live_record(rows[rows.game_type != "REG"])},
+        "games": game_list(games, rows),
+        "players": [{"game": r["game_id"], "player": r["player"], "position": r["position"],
+                     "team": r["team"], "status": r["status"], "chance": r["chance"],
+                     "points": r["team_points"],
+                     "work": np.nan_to_num(r["projected_carries"] + r["projected_targets"]),
+                     "odds": round(r["run_or_catch"], 4), "result": number(r["result"]),
+                     "why": why_player(r)}
+                    for r in rows.to_dict("records")],
         "passers": [{"game": r["game_id"], "player": r["player"], "team": r["team"],
                      "points": r["team_points"], "expected": round(r["expected_passing_tds"], 3),
                      "chances": [round(r[f"pass_{k}"], 4) for k in OUTCOMES],
                      "run": round(r["run_or_catch"], 4), "any": round(r["any_touchdown"], 4),
                      "starts": int(r["starts_before"]), "few": r["starts_before"] < FEW_STARTS,
-                     "finished": bool(r["finished"]), "threw": number(r["passing_tds"])}
+                     "finished": bool(r["finished"]), "threw": number(r["passing_tds"]),
+                     "why": why_passer(r)}
                     for r in passers.to_dict("records")]}
 
 
