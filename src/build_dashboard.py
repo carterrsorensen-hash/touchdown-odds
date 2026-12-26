@@ -67,6 +67,8 @@ def outcome(row):
 
 
 def describe(rows):
+    # A starter called up from the practice squad has no roster entry, so no injury details.
+    rows[["label", "practice"]] = rows[["label", "practice"]].fillna("Not listed")
     listed = rows.practice.fillna("Not listed").ne("Not listed") | rows.report_final
     rows["report_started"] = listed.groupby(rows.game_id).transform("any")
     rows["status"] = rows.apply(injury_status, axis=1)
