@@ -170,6 +170,7 @@ function drawCautions() {
   $('cautions').replaceChildren(...[
     pending.length && `Final injury labels were not out for ${pending.length === open.length ? 'any of these games' : list(pending.map(nameOf))} at the last update.`,
     'Inactive players are announced about 90 minutes before kickoff. If someone is inactive, ignore his odds.',
+    'Players called up from the practice squad on game day may be missing, and their teammates\' odds may be too high.',
     'The model does not react to news, such as a coach resting starters. Betting lines may also have moved since the last update.',
     `Even strong picks miss often. In the 2025 and 2026 test, ${pct(D.test_rate)} of the model's 20 highest-rated players each week scored.`,
     'Passing touchdown odds were realistic in testing but no more accurate than betting lines alone.'
