@@ -65,10 +65,13 @@ no breakdown.
 
 ## Automatic updates
 
-GitHub runs `.github/workflows/update.yml` on Tuesday, Thursday, Saturday and Sunday at 9:40 AM Eastern. Its timers can run
-late or be dropped, so there is an early one at 7:17, and two backups at 10:23 and 11:07 that do nothing if the page has been
-updated since 9 AM. Each update refreshes the data, saves new predictions to `output/predictions/` and publishes the dashboard. It also runs when the code or
-`data/manual/` changes, or by hand from the Actions tab.
+A job on cron-job.org starts `.github/workflows/update.yml` on Tuesday, Thursday, Saturday and Sunday at 10:10 AM and 12:10 PM
+Eastern, just after the noon injury data arrives. It uses a GitHub key that can only manage this project's Actions and that
+expires in late February 2027. GitHub's own timers often run hours late, so they are only a backup, and do nothing if the page
+has been updated since 9 AM.
+
+Each update refreshes the data, saves new predictions to `output/predictions/` and publishes the dashboard. It also runs when
+the code or `data/manual/` changes, or by hand from the Actions tab.
 
 The schedule file sometimes names the wrong starting quarterback. Add corrections to
 `data/manual/starter_corrections.csv`; each covers one week.
