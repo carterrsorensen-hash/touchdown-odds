@@ -20,6 +20,8 @@ A dashboard shows the odds, why the model gave them and how earlier ones turned 
 | `src/build_qb_features.py` | Builds clues for each starting quarterback |
 | `src/qb_models.py` | Passing touchdown models; `CHOSEN_MODEL` (four clues) is the one in use |
 | `src/evaluate_qb.py` | Scores the passing model; `--test` was the one-time test, already run |
+| `src/team_models.py` | Win chances and expected points: `ThisWeek` uses betting lines, `LaterRounds` uses team strength |
+| `src/evaluate_teams.py` | Scores the team models; `--test` was the one-time test, already run |
 | `src/predict_week.py` | Predicts this week's games that have not started; saves a new dated file each run |
 | `src/build_dashboard.py` | Builds `output/dashboard.html` from saved predictions and finished games |
 | `src/update_dashboard.py` | Runs every step from download to dashboard |

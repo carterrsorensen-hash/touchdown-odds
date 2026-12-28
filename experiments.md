@@ -109,3 +109,31 @@ did not change.
 Predicted 18.2%, actual 18.4%. Passing touchdowns: 1.6 expected and 1.6 actual per start.
 
 Playoff games now count in recent form. Training still uses regular-season games only.
+
+# Teams: win chances and expected points (2026-12-28)
+
+Development on 2021-2024 (1,139 games, playoffs included), each season trained on earlier seasons back to 2006. Log loss:
+
+| Model | 1 week ahead | 3 weeks ahead |
+| --- | --- | --- |
+| Home win rate | 0.6889 | 0.6889 |
+| Team strength from scores | 0.6428 | 0.6434 |
+| Later rounds: strength from lines and scores | 0.6363 | 0.6392 |
+| This week: betting lines | 0.6109 | not applicable |
+
+Adding strength and rest to the lines gave 0.6117 with regression and 0.6130 with boosted trees, so lines are used alone.
+
+One-time test on 2025 and 2026 (513 games):
+
+| Model | 1 week ahead | 3 weeks ahead |
+| --- | --- | --- |
+| Home win rate | 0.6942 | 0.6942 |
+| Team strength from scores | 0.6286 | 0.6384 |
+| Later rounds | 0.6293 | 0.6410 |
+| This week | 0.6084 | not applicable |
+
+Pass marks: 1 passed. 2 failed: later rounds beat the home win rate but not strength from scores. 3 passed for this week; for
+later rounds it passed three weeks ahead and narrowly failed one week ahead (two groups 8.3 and 8.4 points off; limit 8).
+
+Later rounds is kept because it was better on the larger development set and the test difference is within chance. It has not
+been shown to beat strength from scores.
