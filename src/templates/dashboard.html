@@ -273,7 +273,7 @@ const WHY_TEAM = { label: r => `Why ${pct(r.chance)} for ${r.team}`, body: r => 
   return [el('p', { className: 'sub', textContent: `${line}, with ${r.total} points in total. The model learned from games since 2006 how often a team with a line like that wins.` }),
     table([['', '', x => x.name], [r.team, 'n', x => x.a], [r.other, 'n', x => x.b]], [row('Our ratings: points', ...points(r.ratings.points)), row('Our ratings: win chance', ...both(r.ratings.chance)),
       row('Betting line: points', ...points(r.lines)), row('Betting line: win chance', ...both(r.chance))], 'steps'),
-    el('p', { className: 'note', textContent: 'The prediction uses the betting line. Our ratings, built from recent lines and scores, are a second opinion; adding them did not help in testing.' })];
+    el('p', { className: 'note', textContent: 'The prediction uses the betting line. Our ratings, built from recent lines and scores, are a second opinion.' })];
 } };
 function drawTeams() {
   const rows = T.games.filter(g => g.week === week).map(favorite).sort((a, b) => b.chance - a.chance);
