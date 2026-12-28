@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NFL touchdown odds</title>
-<meta name="description" content="Weekly NFL touchdown odds for every player and starting quarterback, with a record of how earlier odds turned out.">
+<title>NFL predictions</title>
+<meta name="description" content="Weekly NFL touchdown odds and win chances, with a record of how earlier ones turned out.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2316734a' d='M1 16Q16-2 31 16Q16 34 1 16Z'/%3E%3C/svg%3E">
 <style>
 :root{color-scheme:light;--page:#fff;--ink:#161a18;--ink2:#626b66;--line:#e6e9e7;--accent:#16734a;--track:#e8eeea}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#121413;--ink:#eceeed;--ink2:#9aa39e;--line:#282c2a;--accent:#4cc38a;--track:#272d2a}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
-main{max-width:960px;margin:0 auto;padding:56px 24px 64px}
+main{max-width:960px;margin:0 auto;padding:32px 24px 64px}
 h1,h2,p{margin:0}
 h1{font-size:32px;line-height:1.2;font-weight:650;letter-spacing:-.02em}
 h3{margin:32px 0 0;font-size:16px;font-weight:650}h2{font-size:20px;line-height:1.3;font-weight:650;letter-spacing:-.01em}
@@ -19,6 +19,10 @@ section{margin-top:64px}
 .sub,.note{color:var(--ink2);max-width:68ch}.sub{margin-top:4px}.note{font-size:14px;margin-top:16px}
 #late{margin-top:12px;font-weight:600}
 
+nav{display:flex;gap:28px;margin-bottom:32px;border-bottom:1px solid var(--line)}
+nav a{padding:10px 0;margin-bottom:-1px;color:var(--ink2);text-decoration:none;border-bottom:2px solid transparent}
+nav a[aria-current]{color:var(--ink);font-weight:600;border-color:var(--accent)}
+.first{margin-top:32px}
 .filters{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-top:32px}
 .filters>div{display:flex;gap:8px}
 button,select{font:inherit;font-size:15px;color:inherit;background:none;border:0;border-radius:6px;cursor:pointer}
@@ -26,8 +30,8 @@ select{border:1px solid var(--line);background:var(--page);padding:7px 10px;max-
 .tabs button{padding:7px 12px;color:var(--ink2)}
 .tabs button[aria-pressed=true]{background:var(--track);color:var(--ink);font-weight:600}
 .more{margin-top:16px;padding:7px 0;color:var(--accent);font-weight:600}
-@media(hover:hover){.tabs button:hover{color:var(--ink)}.more:hover{text-decoration:underline;text-underline-offset:3px}select:hover{border-color:var(--ink2)}}
-button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(hover:hover){.tabs button:hover{color:var(--ink)}nav a:hover{color:var(--ink)}.more:hover{text-decoration:underline;text-underline-offset:3px}select:hover{border-color:var(--ink2)}}
+button:focus-visible,select:focus-visible,nav a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 [hidden]{display:none!important}.hide{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 table{border-collapse:collapse;width:100%;margin-top:16px;font-variant-numeric:tabular-nums}
@@ -49,7 +53,7 @@ ul{margin:12px 0 0;padding-left:20px;max-width:68ch}li+li{margin-top:8px}
 footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--ink2)}
 
 @media(max-width:720px){
-  main{padding:32px 16px 48px}h1{font-size:27px}section{margin-top:48px}
+  main{padding:12px 16px 48px}nav{margin-bottom:24px}h1{font-size:27px}section{margin-top:48px}
   .filters{margin-top:24px}.filters>div{width:100%}.tabs{gap:4px!important}.tabs button{flex:1;padding:10px 0}
   select{flex:1;min-width:0;min-height:44px;font-size:16px}#week{flex:0 0 auto}.more{min-height:44px}
   .rows,.rows>tbody{display:block}.rows>thead{display:none}
@@ -62,23 +66,25 @@ footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-si
   .whys td.who{flex-basis:calc(100% - 128px)}.rows>tbody>tr>td.arrow{flex:0 0 30px;order:1}.open{width:44px;height:44px;margin:-9px -7px}
   .rows>tbody>tr>td:empty:not(.arrow){display:none}
   .rows td[data-l]::before{content:attr(data-l) " ";color:var(--ink2)}
-  #record th,#record td{padding-right:12px}#record th:last-child,#record td:last-child{padding-right:0}}
-@media print{.filters,.more{display:none}}
+  .record th,.record td{padding-right:12px}.record th:last-child,.record td:last-child{padding-right:0}}
+@media print{nav,.filters,.more{display:none}}
 </style>
 </head>
 <body>
 <main>
+<nav aria-label="Predictions"><a href="#touchdowns">Touchdowns</a><a href="#teams">Teams</a></nav>
 <header>
   <h1 id="title"></h1>
   <p class="sub" id="updated"></p>
   <p id="late" hidden></p>
-  <div class="filters">
+  <div class="filters" id="filters">
     <div class="tabs" id="positions" role="group" aria-label="Position"></div>
     <div><select id="week" aria-label="Week"></select><select id="game" aria-label="Game"></select></div>
   </div>
 </header>
 
-<section style="margin-top:32px">
+<div id="touchdowns-view">
+<section class="first">
   <h2>Players</h2>
   <p class="sub">Chance to run or catch at least one touchdown, if he plays. Select a player to see why.</p>
   <div id="players"></div>
@@ -101,14 +107,34 @@ footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-si
 
 <section>
   <h2>How the odds have done</h2>
-  <div id="record"></div>
+  <div id="record" class="record"></div>
 </section>
 
 <section>
   <h2>Before you set a lineup</h2>
   <ul id="cautions"></ul>
 </section>
-<footer>Odds are saved before kickoff. Data from nflverse.</footer>
+</div>
+
+<div id="teams-view" hidden>
+<section class="first">
+  <h2>Favorites</h2>
+  <p class="sub">Each game's likelier winner, with its chance of winning. Select a game to see why.</p>
+  <div id="favorites"></div>
+  <p class="note" id="favorites-note"></p>
+</section>
+
+<section>
+  <h2>How the win chances have done</h2>
+  <div id="team-record" class="record"></div>
+</section>
+
+<section>
+  <h2>Before you pick a team</h2>
+  <ul id="team-cautions"></ul>
+</section>
+</div>
+<footer>Predictions are saved before kickoff. Data from nflverse.</footer>
 </main>
 <script id="data" type="application/json">__DATA__</script>
 <script>
@@ -136,12 +162,12 @@ let made = 0;
 function addWhy(row, r, why, span) {
   const cell = el('td', { colSpan: span }), detail = el('tr', { className: 'why', id: `why-${++made}`, hidden: true }, cell);
   const button = el('button', { type: 'button', className: 'open' });
-  button.setAttribute('aria-label', `Why ${why.show(r.why.totals.at(-1))} for ${r.player}`);
+  button.setAttribute('aria-label', why.label(r));
   button.setAttribute('aria-controls', detail.id); button.setAttribute('aria-expanded', false);
   row.classList.add('can'); row.lastChild.append(button);
   row.onclick = e => {
     if (!button.contains(e.target) && String(getSelection())) return; // selecting text is not a click
-    if (!cell.firstChild) cell.append(steps(r, why), el('p', { className: 'note', textContent: 'This shows why the model gave the number. Similar clues share the credit.' }));
+    if (!cell.firstChild) cell.append(...why.body(r));
     detail.hidden = !detail.hidden; row.classList.toggle('on', !detail.hidden); button.setAttribute('aria-expanded', !detail.hidden);
   };
   return detail;
@@ -153,15 +179,17 @@ function steps(r, why) {
   return table([[`Why ${shown.at(-1)}`, '', l => l[0]], ['His number', '', l => l[1]], ['Change', 'n', l => l[2]], [why.total, 'n', l => l[3]]], lines, 'steps');
 }
 const POSITIONS = { QB: 'quarterback', RB: 'running back', WR: 'receiver', TE: 'tight end' };
-const WHY_ODDS = { show: pct, digits: 0, total: 'Odds', clues: ['Expected workload', "Team's expected points", 'Recent touchdowns', 'Work near the goal line', "Opponent's defense", 'Experience'] };
-const WHY_PASSING = { show: v => v.toFixed(1), digits: 1, total: 'Expected', clues: ["Team's expected points", 'Touchdown passes, last 16 starts', 'Recent throws', "Opponent's defense"] };
+const playerWhy = why => Object.assign(why, { label: r => `Why ${why.show(r.why.totals.at(-1))} for ${r.player}`,
+  body: r => [steps(r, why), el('p', { className: 'note', textContent: 'This shows why the model gave the number. Similar clues share the credit.' })] });
+const WHY_ODDS = playerWhy({ show: pct, digits: 0, total: 'Odds', clues: ['Expected workload', "Team's expected points", 'Recent touchdowns', 'Work near the goal line', "Opponent's defense", 'Experience'] });
+const WHY_PASSING = playerWhy({ show: v => v.toFixed(1), digits: 1, total: 'Expected', clues: ["Team's expected points", 'Touchdown passes, last 16 starts', 'Recent throws', "Opponent's defense"] });
 const NO_WHY = ' Rows without an arrow were saved before breakdowns were added.', someLack = rows => rows.some(r => !r.why) ? NO_WHY : '';
 
 const LIMIT = 25, HOUR = 36e5, loaded = Date.now();
 const when = (d, opts) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit', weekday: 'short', ...opts }).format(new Date(d));
 const byId = Object.fromEntries(D.games.map(g => [g.id, g])), nameOf = g => `${g.away} at ${g.home}`, weekName = w => D.rounds[w] || `Week ${w}`;
 const matchup = r => { const g = byId[r.game]; return r.team === g.away ? nameOf(g) : `${g.home} vs. ${g.away}`; };
-let week = D.weeks.at(-1), game = '', position = 'All', showAll = false;
+let view = 'touchdowns', week = D.weeks.at(-1), game = '', position = 'All', showAll = false;
 
 // The first scheduled update after the page was made. Offsets are found by asking for New York time.
 function nextUpdate() {
@@ -233,19 +261,66 @@ function showRecord(host, R) {
     table([['Odds given', '', b => b.name], ['Players', 'n', b => String(b.n)], ['Model said', 'n', b => pct(b.said)], ['Actually scored', 'n', b => pct(b.actual)]], R.bands, ''),
     el('p', { className: 'note', textContent: (R.passing ? `Passing model against betting lines alone, by log loss (lower is better): ${R.passing.model.toFixed(3)} and ${R.passing.lines.toFixed(3)}. ` : '') + 'A few weeks of results are mostly luck, so expect these to swing.' }));
 }
+
+// Teams. A game is shown from the favorite's side.
+const T = D.teams, upcoming = w => T.games.filter(g => g.week === w && !g.score && new Date(g.kickoff) > Date.now()).length;
+const favorite = g => { const home = g.win >= .5, turn = p => home ? [p[1], p[0]] : p, chance = v => home ? v : 1 - v;
+  return { ...g, home, team: home ? g.home : g.away, other: home ? g.away : g.home, chance: chance(g.win), points: turn(g.points), score: g.score && turn(g.score),
+    by: home ? g.spread : -g.spread, lines: turn([(g.total - g.spread) / 2, (g.total + g.spread) / 2]), ratings: { chance: chance(g.ratings.win), points: turn(g.ratings.points) }, place: home ? 'vs.' : 'at', why: true }; };
+const WHY_TEAM = { label: r => `Why ${pct(r.chance)} for ${r.team}`, body: r => {
+  const line = r.by > 0 ? `The betting line favors ${r.team} by ${r.by}` : r.by < 0 ? `The betting line favors ${r.other} by ${-r.by}` : 'The betting line has this game even';
+  const row = (name, a, b) => ({ name, a, b }), points = p => p.map(v => v.toFixed(1)), both = v => { const p = Math.round(v * 100); return [p + '%', 100 - p + '%']; };
+  return [el('p', { className: 'sub', textContent: `${line}, with ${r.total} points in total. The model learned from games since 2006 how often a team with a line like that wins.` }),
+    table([['', '', x => x.name], [r.team, 'n', x => x.a], [r.other, 'n', x => x.b]], [row('Our ratings: points', ...points(r.ratings.points)), row('Our ratings: win chance', ...both(r.ratings.chance)),
+      row('Betting line: points', ...points(r.lines)), row('Betting line: win chance', ...both(r.chance))], 'steps'),
+    el('p', { className: 'note', textContent: 'The prediction uses the betting line. Our ratings, built from recent lines and scores, are a second opinion; adding them did not help in testing.' })];
+} };
+function drawTeams() {
+  const rows = T.games.filter(g => g.week === week).map(favorite).sort((a, b) => b.chance - a.chance);
+  const bar = r => { const fill = el('span'); fill.style.width = r.chance * 100 + '%'; return el('div', {}, pct(r.chance), el('i', {}, fill)); };
+  const result = r => { if (!r.score) return new Date(r.kickoff) < Date.now() ? mark('Started', 'quiet') : []; const [a, b] = r.score; return mark(`${a > b ? '✓ Won' : a < b ? 'Lost' : 'Tied'} ${a}–${b}`, a > b ? 'hit' : 'quiet'); };
+  $('favorites').replaceChildren(rows.length ? table([['Favorite', 'who', r => who(r.team, `${r.place} ${r.other}, ${when(r.kickoff)}`)], ['Win chance', 'odds', bar],
+    ...(rows.some(r => r.score || new Date(r.kickoff) < Date.now()) ? [['Result', '', result]] : []),
+    ['Expected points', 'n', r => r.points[0].toFixed(1), 'Expected points'], ['Points allowed', 'n', r => r.points[1].toFixed(1), 'Points allowed']], rows, 'rows', WHY_TEAM)
+    : el('p', { className: 'note', textContent: 'No games have betting lines yet.' }));
+  $('favorites-note').textContent = 'The other team has the remaining chance. Games appear once they have betting lines. Games that kicked off before team predictions began on December 28 are left out.';
+}
+function drawTeamNotes() {
+  const R = T.record, host = $('team-record');
+  if (!R) host.append(el('p', { className: 'sub', textContent: 'No game with a saved win chance has finished yet. Results appear at the first update after a game ends.' }));
+  else host.append(el('div', { className: 'facts' }, el('p', {}, el('b', { textContent: `${R.won} of ${R.n}` }), ` favorites won. The model expected ${R.expected.toFixed(1)}.`)),
+    table([['Win chance given', '', b => b.name], ['Games', 'n', b => String(b.n)], ['Model said', 'n', b => pct(b.said)], ['Actually won', 'n', b => pct(b.actual)]], R.bands, ''),
+    el('p', { className: 'note', textContent: 'A few weeks of results are mostly luck, so expect these to swing.' }));
+  $('team-cautions').replaceChildren(...['Favorites lose often. In the 2025 and 2026 test, they won 66% of 513 games; the model expected 67%.',
+    'Win chances come from betting lines, so they are about as good as the betting market, not better.',
+    'Lines may have moved since the last update, for example after a quarterback injury.',
+    'Late in the season, teams with nothing to play for may rest starters.'].map(t => el('li', { textContent: t })));
+}
+
 function draw() {
-  $('title').textContent = `${weekName(week)} touchdown odds`;
-  drawGames(); drawPlayers(); drawPassers(); drawCautions();
+  const teams = view === 'teams';
+  $('title').textContent = teams ? (week ? `${weekName(week)} win chances` : 'Win chances') : `${weekName(week)} touchdown odds`;
+  if (teams) drawTeams(); else { drawGames(); drawPlayers(); drawPassers(); drawCautions(); }
+}
+// The address remembers the tab, so a link can open either one.
+function show() {
+  view = location.hash === '#teams' ? 'teams' : 'touchdowns';
+  const teams = view === 'teams', weeks = teams ? T.weeks : D.weeks;
+  week = teams ? T.weeks.find(w => upcoming(w) > 1) ?? T.weeks.at(-1) : D.weeks.at(-1); game = ''; showAll = false;
+  for (const a of document.querySelectorAll('nav a')) a.hash === '#' + view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  $('teams-view').hidden = !teams; $('touchdowns-view').hidden = teams; $('positions').hidden = teams; $('game').hidden = teams;
+  $('week').replaceChildren(...weeks.slice().reverse().map(w => el('option', { value: w, textContent: weekName(w), selected: w === week })));
+  $('week').hidden = weeks.length < 2; $('filters').hidden = teams && weeks.length < 2;
+  draw();
 }
 
 for (const p of ['All', 'QB', 'RB', 'WR', 'TE']) $('positions').append(el('button', { type: 'button', textContent: p, onclick: () => { position = p; showAll = false; press(); drawPlayers(); } }));
 const press = () => { for (const b of $('positions').children) b.setAttribute('aria-pressed', b.textContent === position); };
-D.weeks.slice().reverse().forEach(w => $('week').append(el('option', { value: w, textContent: weekName(w) })));
-$('week').hidden = D.weeks.length < 2;
 $('week').onchange = e => { week = +e.target.value; game = ''; showAll = false; draw(); };
 $('game').onchange = e => { game = e.target.value; showAll = false; drawPlayers(); drawPassers(); };
 $('more').onclick = () => { showAll = !showAll; drawPlayers(); };
-press(); draw(); drawRecord();
+window.onhashchange = show;
+press(); show(); drawRecord(); drawTeamNotes();
 </script>
 </body>
 </html>

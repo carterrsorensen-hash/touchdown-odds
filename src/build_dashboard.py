@@ -1,4 +1,4 @@
-"""Build output/dashboard.html from the files in output/predictions/ and finished games.
+"""Build output/dashboard.html from saved player and team predictions and finished games.
 
 Each game shows its last odds saved before kickoff. After it finishes, the result is added
 and the odds count toward the live record.
@@ -13,6 +13,7 @@ from build_player_games import load_games
 from config import CURRENT_SEASON, PROCESSED, ROOT, UPDATE_DAYS, UPDATE_HOUR
 from final_test import MODEL, OUT
 from models import WHY
+from predict_teams import TEAM_PREDICTIONS
 from predict_week import EASTERN, PREDICTIONS
 from qb_models import CLUES, OUTCOMES, count_chances
 
@@ -21,6 +22,7 @@ PAGE = ROOT / "output" / "dashboard.html"
 LIKELY = 0.5      # players less likely than this to play are left off the page
 FEW_STARTS = 5    # quarterbacks with fewer starts get a warning
 BANDS = [0, 0.1, 0.25, 0.5, 1]
+WIN_BANDS = [0.5, 0.6, 0.7, 0.8, 1]
 ROUNDS = {"WC": "Wild Card", "DIV": "Divisional", "CON": "Conference", "SB": "Super Bowl"}
 WHY_ODDS = ["why_start", *(f"why_{name}" for name in WHY)]
 WHY_PASSING = ["why_pass_start", *(f"why_pass_{clue}" for clue in CLUES)]
@@ -168,18 +170,51 @@ def live_record(rows):
     return record
 
 
-def make_data(folder, now):
+def team_data(folder, games):
+    """Win chances saved before kickoff, with final scores once games finish."""
+    if not any(folder.glob("*.csv")):
+        return {"weeks": [], "games": [], "record": None}
+    rows = load_predictions(folder)
+    rows = rows[rows.season == CURRENT_SEASON].drop(columns=["season"])
+    rows = rows.merge(games[["game_id", "home_score", "away_score"]], on="game_id", validate="one_to_one")
+    pair = lambda r, name: [round(r[f"away_{name}"], 2), round(r[f"home_{name}"], 2)]
+    listed = [{"id": r["game_id"], "week": r["week"], "away": r["away_team"], "home": r["home_team"],
+               "kickoff": r["kickoff"].isoformat(), "spread": r["spread_line"], "total": r["total_line"],
+               "win": round(r["home_win"], 4), "points": pair(r, "points"),
+               "ratings": {"win": round(r["ratings_home_win"], 4),
+                           "points": [round(r["ratings_away_points"], 2), round(r["ratings_home_points"], 2)]},
+               "score": None if pd.isna(r["home_score"]) else [int(r["away_score"]), int(r["home_score"])]}
+              for r in rows.sort_values(["kickoff", "game_id"]).to_dict("records")]
+    done = rows[rows.home_score.notna()].copy()
+    record = None
+    if len(done):
+        home = done.home_win >= 0.5
+        done["said"] = done.home_win.where(home, 1 - done.home_win)
+        margin = done.home_score - done.away_score
+        done["won"] = margin.where(home, -margin) > 0  # a tie is not a win
+        band = pd.cut(done.said, WIN_BANDS, include_lowest=True,
+                      labels=["50–60%", "60–70%", "70–80%", "Over 80%"])
+        bands = done.groupby(band, observed=True).agg(n=("won", "size"), said=("said", "mean"), actual=("won", "mean"))
+        record = {"n": len(done), "won": int(done.won.sum()), "expected": done.said.sum(),
+                  "bands": [{"name": b.Index, "n": b.n, "said": b.said, "actual": b.actual}
+                            for b in bands.itertuples()]}
+    return {"weeks": sorted(int(w) for w in rows.week.unique()), "games": listed, "record": record}
+
+
+def make_data(folder, team_folder, now):
     predictions = add_results(load_predictions(folder))
     season = CURRENT_SEASON
     predictions = predictions[predictions.season == season]
     games = load_games()
-    games = games[(games.season == season) & games.week.isin(predictions.week)]
+    games = games[games.season == season]
+    playoffs = games[games.game_type != "REG"]
+    teams = team_data(team_folder, games)
+    games = games[games.week.isin(predictions.week)]
     # Older prediction files have no game_type or breakdown columns.
     predictions["game_type"] = predictions.game_id.map(games.set_index("game_id").game_type)
     predictions = predictions.reindex(columns=predictions.columns.union(WHY_ODDS + WHY_PASSING))
     rows = describe(predictions)
     weeks = sorted(int(w) for w in rows.week.unique())
-    playoffs = games[games.game_type != "REG"]
     test = pd.read_csv(OUT)
     top = test.sort_values(MODEL, ascending=False, kind="stable").groupby(["season", "week"]).head(20)
     passers = rows[rows.starting_qb].sort_values("expected_passing_tds", ascending=False)
@@ -189,6 +224,7 @@ def make_data(folder, now):
         "schedule": {"days": UPDATE_DAYS, "hour": UPDATE_HOUR},
         "rounds": {int(w): ROUNDS[kind] for w, kind in zip(playoffs.week, playoffs.game_type)},
         "test_rate": top.scored.mean(),
+        "teams": teams,
         "record": {"regular": live_record(rows[rows.game_type == "REG"]),
                    "playoffs": live_record(rows[rows.game_type != "REG"])},
         "games": game_list(games, rows),
@@ -209,8 +245,8 @@ def make_data(folder, now):
                     for r in passers.to_dict("records")]}
 
 
-def main(folder=PREDICTIONS, page=PAGE, now=None):
-    data = make_data(folder, now or datetime.now(EASTERN))
+def main(folder=PREDICTIONS, page=PAGE, now=None, team_folder=TEAM_PREDICTIONS):
+    data = make_data(folder, team_folder, now or datetime.now(EASTERN))
     text = json.dumps(data, default=lambda x: x.item(), allow_nan=False).replace("<", "\\u003c")
     page.write_text(TEMPLATE.read_text().replace("__DATA__", text))
     print(f"{page.name}: weeks {data['weeks']}, {page.stat().st_size / 1e3:.0f} KB")

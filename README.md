@@ -1,7 +1,8 @@
 # Fantasy Football Model
 
 Predicts each NFL player's odds of scoring a touchdown in a given week.
-A dashboard shows the odds, why the model gave them and how earlier ones turned out. Planned: win probabilities.
+A dashboard shows the odds, why the model gave them and how earlier ones turned out. It also shows each team's win chance and
+expected points.
 
 ## Layout
 
@@ -23,6 +24,7 @@ A dashboard shows the odds, why the model gave them and how earlier ones turned 
 | `src/team_models.py` | Win chances and expected points: `ThisWeek` uses betting lines, `LaterRounds` uses team strength |
 | `src/evaluate_teams.py` | Scores the team models; `--test` was the one-time test, already run |
 | `src/predict_week.py` | Predicts this week's games that have not started; saves a new dated file each run |
+| `src/predict_teams.py` | Predicts every game that has betting lines; saves a new dated file each run |
 | `src/build_dashboard.py` | Builds `output/dashboard.html` from saved predictions and finished games |
 | `src/update_dashboard.py` | Runs every step from download to dashboard |
 | `experiments.md` | Every model version tried, and the final test result |
@@ -72,7 +74,7 @@ Eastern, just after the noon injury data arrives. It uses a GitHub key that can 
 expires in late February 2027. GitHub's own timers often run hours late, so they are only a backup, and do nothing if the page
 has been updated since 9 AM.
 
-Each update refreshes the data, saves new predictions to `output/predictions/` and publishes the dashboard. It also runs when
+Each update refreshes the data, saves new predictions to `output/predictions/` and `output/team_predictions/`, and publishes the dashboard. It also runs when
 the code or `data/manual/` changes, or by hand from the Actions tab.
 
 The schedule file sometimes names the wrong starting quarterback. Add corrections to
