@@ -137,3 +137,43 @@ later rounds it passed three weeks ahead and narrowly failed one week ahead (two
 
 Later rounds is kept because it was better on the larger development set and the test difference is within chance. It has not
 been shown to beat strength from scores.
+
+# Expected touchdowns (2026-12-29)
+
+Predicts how many rushing and receiving touchdowns a player scores. Poisson log loss, not comparable with the tables above.
+The choice rule and pass marks were set first; they are at the top of `src/evaluate_counts.py`.
+
+| Version, 2021-2024 | Loss | Top 3 per position per week, touchdowns each | Decision |
+| --- | --- | --- | --- |
+| Baseline: position average | 0.5229 | | Baseline |
+| Baseline: workload average | 0.4749 | | Baseline to beat |
+| Touchdown odds converted with the Poisson formula | 0.4669 | 0.573 | Simplest |
+| Poisson regression | 0.4675 | 0.583 | Rejected: worse |
+| Poisson regression, with shrinkage | 0.4667 | 0.625 | Rejected: gain in loss within luck |
+| Converted, with shrinkage | 0.4661 | 0.622 | **Frozen for the test** |
+| Team shares | 0.4663 | 0.591 | Rejected: within luck, even though it knew who played |
+
+"Converted, with shrinkage" was added after seeing the first four, because shrinkage improved the top picks. It passed the
+same rule: gain 0.0008 (95% interval 0.0004 to 0.0013), better in 2021, 2023 and 2024.
+
+## Final test, 2025 and 2026 (through week 16): passed
+
+Run once with `src/evaluate_counts.py --test`, 12,495 player-games. Design fingerprint: 03fef13c2604. The touchdown odds
+underneath had already been tested on these seasons.
+
+| Model | Overall | 2025 | 2026 |
+| --- | --- | --- | --- |
+| Position average | 0.5358 | 0.5381 | 0.5333 |
+| Workload average | 0.4818 | 0.4834 | 0.4801 |
+| Converted | 0.4726 | 0.4746 | 0.4703 |
+| **Converted, with shrinkage** | **0.4718** | **0.4741** | **0.4692** |
+
+1. Beats the workload average beyond luck: yes, 0.0100 (95% interval 0.0068 to 0.0130).
+2. Beats it in each season: yes.
+3. Groups of 300+ within 0.10 touchdowns: yes, largest miss 0.07.
+
+Shrinkage beat plain conversion by 0.0008 (95% interval 0.0001 to 0.0014). Expected touchdowns run slightly high at the top:
+the 0.7 to 0.9 group said 0.79 and scored 0.70 (206 player-games).
+
+The same nudge on the touchdown odds gives a log loss of 0.3876 instead of 0.3885 on 2021-2024. Used for both from
+2026-12-29, so the odds and the expected count always agree. The odds' final test above was run without it.

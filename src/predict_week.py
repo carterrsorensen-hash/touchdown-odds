@@ -13,7 +13,7 @@ import build_features
 import build_qb_features
 from build_player_games import load_games, regular_season
 from config import CURRENT_SEASON, PROCESSED, ROOT
-from models import TouchdownModel
+from count_models import ShrunkOdds, load_counts
 from qb_models import CHOSEN_MODEL, OUTCOMES, BettingLines
 
 PREDICTIONS = ROOT / "output" / "predictions"
@@ -57,15 +57,16 @@ def predict_touchdowns(games, starters):
     saved = pd.read_parquet(PROCESSED / "features.parquet")
     pd.testing.assert_frame_equal(finished, saved, check_dtype=False)  # past rows must not change
 
-    model = TouchdownModel().fit(regular_season(saved))
-    rows["run_or_catch"] = model.predict(rows)
-    rows = rows.join(model.why(rows))
+    rows["tds"] = np.nan
+    model = ShrunkOdds().fit(regular_season(load_counts()))
+    rows["run_or_catch"] = model.odds(rows)
+    rows = rows.join(model.why(rows)).join(model.record(rows)[["scored_before", "predicted_before"]])
     rows = rows.merge(availability[["game_id", "player_id", *DETAILS]],
                       on=["game_id", "player_id"], how="left", validate="one_to_one")
     # Teams give final injury labels a day or two before the game.
     labelled = rows.label.isin(["Out", "Doubtful", "Questionable"])
     rows["report_final"] = labelled.groupby(rows.game_id).transform("any")
-    return rows.drop(columns="scored")
+    return rows.drop(columns=["scored", "tds"])
 
 
 def predict_passing(games):

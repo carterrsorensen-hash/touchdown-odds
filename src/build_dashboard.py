@@ -25,6 +25,7 @@ BANDS = [0, 0.1, 0.25, 0.5, 1]
 WIN_BANDS = [0.5, 0.6, 0.7, 0.8, 1]
 ROUNDS = {"WC": "Wild Card", "DIV": "Divisional", "CON": "Conference", "SB": "Super Bowl"}
 WHY_ODDS = ["why_start", *(f"why_{name}" for name in WHY)]
+WHY_RECORD = ["why_record", "scored_before", "predicted_before"]  # not in files before Dec 29
 WHY_PASSING = ["why_pass_start", *(f"why_pass_{clue}" for clue in CLUES)]
 
 
@@ -92,9 +93,13 @@ def why_player(row):
         recent = ["No earlier games"] * 3
     defense = ("Unknown" if pd.isna(row["defense_tds"]) else
                f"Allows {row['position']}s {row['defense_tds']:.1f} a game")
-    return {"numbers": [recent[0], row["team_points"], *recent[1:], defense,
-                        count(row["games_before"], "game", "games")],
-            "totals": [round(row[c], 4) for c in WHY_ODDS]}
+    numbers = [recent[0], row["team_points"], *recent[1:], defense,
+               count(row["games_before"], "game", "games")]
+    totals = [round(row[c], 4) for c in WHY_ODDS]
+    if pd.notna(row["why_record"]):
+        numbers.append(f"Scored {row['scored_before']:.0f}, predicted {row['predicted_before']:.0f}")
+        totals.append(round(row["why_record"], 4))
+    return {"numbers": numbers, "totals": totals}
 
 
 def why_passer(row):
@@ -212,7 +217,7 @@ def make_data(folder, team_folder, now):
     games = games[games.week.isin(predictions.week)]
     # Older prediction files have no game_type or breakdown columns.
     predictions["game_type"] = predictions.game_id.map(games.set_index("game_id").game_type)
-    predictions = predictions.reindex(columns=predictions.columns.union(WHY_ODDS + WHY_PASSING))
+    predictions = predictions.reindex(columns=predictions.columns.union(WHY_ODDS + WHY_RECORD + WHY_PASSING))
     rows = describe(predictions)
     weeks = sorted(int(w) for w in rows.week.unique())
     test = pd.read_csv(OUT)
@@ -232,7 +237,8 @@ def make_data(folder, team_folder, now):
                      "team": r["team"], "status": r["status"], "chance": r["chance"],
                      "points": r["team_points"],
                      "work": np.nan_to_num(r["projected_carries"] + r["projected_targets"]),
-                     "odds": round(r["run_or_catch"], 4), "result": number(r["result"]),
+                     "odds": round(r["run_or_catch"], 4),
+                     "expected": round(-np.log(1 - r["run_or_catch"]), 3), "result": number(r["result"]),
                      "why": why_player(r)}
                     for r in rows.to_dict("records")],
         "passers": [{"game": r["game_id"], "player": r["player"], "team": r["team"],

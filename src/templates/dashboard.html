@@ -86,7 +86,7 @@ footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-si
 <div id="touchdowns-view">
 <section class="first">
   <h2>Players</h2>
-  <p class="sub">Chance to run or catch at least one touchdown, if he plays. Select a player to see why.</p>
+  <p class="sub">Chance to run or catch at least one touchdown, and how many to expect, if he plays. Select a player to see why.</p>
   <div id="players"></div>
   <button type="button" class="more" id="more"></button>
   <p class="note" id="players-note"></p>
@@ -175,13 +175,13 @@ function addWhy(row, r, why, span) {
 function steps(r, why) {
   const shown = r.why.totals.map(why.show), value = t => parseFloat(t);
   const change = i => { const d = value(shown[i]) - value(shown[i - 1]), size = Math.abs(d).toFixed(why.digits); return +size === 0 ? '0' : (d > 0 ? '+' : '−') + size; };
-  const lines = [[`Typical ${POSITIONS[r.position || 'QB']}`, '', '', shown[0]], ...why.clues.map((clue, i) => [clue, typeof r.why.numbers[i] === 'number' ? r.why.numbers[i].toFixed(1) : r.why.numbers[i], change(i + 1), shown[i + 1]])];
+  const lines = [[`Typical ${POSITIONS[r.position || 'QB']}`, '', '', shown[0]], ...why.clues.slice(0, shown.length - 1).map((clue, i) => [clue, typeof r.why.numbers[i] === 'number' ? r.why.numbers[i].toFixed(1) : r.why.numbers[i], change(i + 1), shown[i + 1]])];
   return table([[`Why ${shown.at(-1)}`, '', l => l[0]], ['His number', '', l => l[1]], ['Change', 'n', l => l[2]], [why.total, 'n', l => l[3]]], lines, 'steps');
 }
 const POSITIONS = { QB: 'quarterback', RB: 'running back', WR: 'receiver', TE: 'tight end' };
 const playerWhy = why => Object.assign(why, { label: r => `Why ${why.show(r.why.totals.at(-1))} for ${r.player}`,
   body: r => [steps(r, why), el('p', { className: 'note', textContent: 'This shows why the model gave the number. Similar clues share the credit.' })] });
-const WHY_ODDS = playerWhy({ show: pct, digits: 0, total: 'Odds', clues: ['Expected workload', "Team's expected points", 'Recent touchdowns', 'Work near the goal line', "Opponent's defense", 'Experience'] });
+const WHY_ODDS = playerWhy({ show: pct, digits: 0, total: 'Odds', clues: ['Expected workload', "Team's expected points", 'Recent touchdowns', 'Work near the goal line', "Opponent's defense", 'Experience', 'Scoring record'] });
 const WHY_PASSING = playerWhy({ show: v => v.toFixed(1), digits: 1, total: 'Expected', clues: ["Team's expected points", 'Touchdown passes, last 16 starts', 'Recent throws', "Opponent's defense"] });
 const NO_WHY = ' Rows without an arrow were saved before breakdowns were added.', someLack = rows => rows.some(r => !r.why) ? NO_WHY : '';
 
@@ -208,11 +208,11 @@ if (location.protocol === 'file:') document.addEventListener('visibilitychange',
 const status = g => g.finished || g.score ? (g.predicted ? 'Final' : 'Final, no odds saved') : g.kickoff && new Date(g.kickoff) < Date.now() ? 'Started' : !g.predicted ? (g.points ? 'Not predicted yet' : 'Waiting for betting lines') : g.final ? 'Injury labels final' : 'Injury labels pending';
 const inView = r => byId[r.game].week === week && (!game || r.game === game);
 
-const PLAYERS_NOTE = 'Players with less than a 50% chance to play, and backup quarterbacks, are left out. Carries + targets is his expected work. "Pending" means his team has not given its final injury label.';
+const PLAYERS_NOTE = 'Expected TDs is his average for a game like this, not counting touchdown passes. Players with less than a 50% chance to play, and backup quarterbacks, are left out. Carries + targets is his expected work. "Pending" means his team has not given its final injury label.';
 function drawPlayers() {
   const all = D.players.filter(r => inView(r) && (position === 'All' || r.position === position)), rows = showAll ? all : all.slice(0, LIMIT);
   const odds = r => { const fill = el('span'); fill.style.width = r.odds * 100 + '%'; return el('div', {}, pct(r.odds), el('i', {}, fill)); };
-  $('players').replaceChildren(table([['Player', 'who', r => who(r.player, `${r.position}, ${matchup(r)}`)], ['Odds', 'odds', odds],
+  $('players').replaceChildren(table([['Player', 'who', r => who(r.player, `${r.position}, ${matchup(r)}`)], ['Odds', 'odds', odds], ['Expected TDs', 'n', r => r.expected.toFixed(2), 'Expected TDs'],
     ...(all.some(r => r.result) ? [['Result', '', r => r.result === 'Scored' ? mark('✓ Scored', 'hit') : r.result ? mark(r.result, 'quiet') : []]] : []),
     ['Injury report', '', r => mark(r.status, /^No/.test(r.status) ? 'quiet' : 'flag')], ['Chance to play', 'n', r => r.chance, 'Chance to play'],
     ['Carries + targets', 'n', r => r.work.toFixed(0), 'Carries + targets'], ['Team points', 'n', r => r.points.toFixed(1), 'Team points']], rows, 'rows', WHY_ODDS));
