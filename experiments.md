@@ -177,3 +177,12 @@ the 0.7 to 0.9 group said 0.79 and scored 0.70 (206 player-games).
 
 The same nudge on the touchdown odds gives a log loss of 0.3876 instead of 0.3885 on 2021-2024. Used for both from
 2026-12-29, so the odds and the expected count always agree. The odds' final test above was run without it.
+
+Chance of two or more touchdowns (2026-12-29): from the expected count with the Poisson formula, checked after the test.
+
+| Seasons | Said | Happened | Log loss | Position rate |
+| --- | --- | --- | --- | --- |
+| 2021-2024 | 2.6% | 2.6% | 0.1024 | 0.1184 |
+| 2025-2026 | 2.7% | 2.8% | 0.1032 | 0.1224 |
+
+Player-games given 10-30% happened slightly less often than said: 13.6% and 24.4% said, 11.2% and 20.7% happened, 2025-2026.

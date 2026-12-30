@@ -208,11 +208,11 @@ if (location.protocol === 'file:') document.addEventListener('visibilitychange',
 const status = g => g.finished || g.score ? (g.predicted ? 'Final' : 'Final, no odds saved') : g.kickoff && new Date(g.kickoff) < Date.now() ? 'Started' : !g.predicted ? (g.points ? 'Not predicted yet' : 'Waiting for betting lines') : g.final ? 'Injury labels final' : 'Injury labels pending';
 const inView = r => byId[r.game].week === week && (!game || r.game === game);
 
-const PLAYERS_NOTE = 'Expected TDs is his average for a game like this, not counting touchdown passes. Players with less than a 50% chance to play, and backup quarterbacks, are left out. Carries + targets is his expected work. "Pending" means his team has not given its final injury label.';
+const PLAYERS_NOTE = 'Expected TDs is his average for a game like this, not counting touchdown passes. 2+ TDs is his chance of scoring at least twice. Players with less than a 50% chance to play, and backup quarterbacks, are left out. Carries + targets is his expected work. "Pending" means his team has not given its final injury label.';
 function drawPlayers() {
   const all = D.players.filter(r => inView(r) && (position === 'All' || r.position === position)), rows = showAll ? all : all.slice(0, LIMIT);
   const odds = r => { const fill = el('span'); fill.style.width = r.odds * 100 + '%'; return el('div', {}, pct(r.odds), el('i', {}, fill)); };
-  $('players').replaceChildren(table([['Player', 'who', r => who(r.player, `${r.position}, ${matchup(r)}`)], ['Odds', 'odds', odds], ['Expected TDs', 'n', r => r.expected.toFixed(2), 'Expected TDs'],
+  $('players').replaceChildren(table([['Player', 'who', r => who(r.player, `${r.position}, ${matchup(r)}`)], ['Odds', 'odds', odds], ['Expected TDs', 'n', r => r.expected.toFixed(2), 'Expected TDs'], ['2+ TDs', 'n', r => r.two < .005 ? '<1%' : pct(r.two), '2+ TDs'],
     ...(all.some(r => r.result) ? [['Result', '', r => r.result === 'Scored' ? mark('✓ Scored', 'hit') : r.result ? mark(r.result, 'quiet') : []]] : []),
     ['Injury report', '', r => mark(r.status, /^No/.test(r.status) ? 'quiet' : 'flag')], ['Chance to play', 'n', r => r.chance, 'Chance to play'],
     ['Carries + targets', 'n', r => r.work.toFixed(0), 'Carries + targets'], ['Team points', 'n', r => r.points.toFixed(1), 'Team points']], rows, 'rows', WHY_ODDS));

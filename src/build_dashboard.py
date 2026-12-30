@@ -79,6 +79,11 @@ def count(number, one, many):
     return f"{text} {one if text == '1' else many}"
 
 
+def two_or_more(expected):
+    """Chance of at least two touchdowns, from the Poisson pattern: all but the chances of 0 and 1."""
+    return 1 - np.exp(-expected) * (1 + expected)
+
+
 def why_player(row):
     """The saved breakdown: his number for each clue, then the running totals.
 
@@ -219,6 +224,7 @@ def make_data(folder, team_folder, now):
     predictions["game_type"] = predictions.game_id.map(games.set_index("game_id").game_type)
     predictions = predictions.reindex(columns=predictions.columns.union(WHY_ODDS + WHY_RECORD + WHY_PASSING))
     rows = describe(predictions)
+    rows["expected_tds"] = -np.log(1 - rows.run_or_catch)
     weeks = sorted(int(w) for w in rows.week.unique())
     test = pd.read_csv(OUT)
     top = test.sort_values(MODEL, ascending=False, kind="stable").groupby(["season", "week"]).head(20)
@@ -238,7 +244,8 @@ def make_data(folder, team_folder, now):
                      "points": r["team_points"],
                      "work": np.nan_to_num(r["projected_carries"] + r["projected_targets"]),
                      "odds": round(r["run_or_catch"], 4),
-                     "expected": round(-np.log(1 - r["run_or_catch"]), 3), "result": number(r["result"]),
+                     "expected": round(r["expected_tds"], 3),
+                     "two": round(two_or_more(r["expected_tds"]), 4), "result": number(r["result"]),
                      "why": why_player(r)}
                     for r in rows.to_dict("records")],
         "passers": [{"game": r["game_id"], "player": r["player"], "team": r["team"],
