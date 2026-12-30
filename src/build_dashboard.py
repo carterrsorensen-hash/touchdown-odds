@@ -16,6 +16,7 @@ from models import WHY
 from predict_teams import TEAM_PREDICTIONS
 from predict_week import EASTERN, PREDICTIONS
 from qb_models import CLUES, OUTCOMES, count_chances
+from yards_models import INTERCEPTION_LINES, PASSER_LINES, RUNNER_LINES, load_passers, load_runners
 
 TEMPLATE = ROOT / "src" / "templates" / "dashboard.html"
 PAGE = ROOT / "output" / "dashboard.html"
@@ -26,6 +27,8 @@ WIN_BANDS = [0.5, 0.6, 0.7, 0.8, 1]
 ROUNDS = {"WC": "Wild Card", "DIV": "Divisional", "CON": "Conference", "SB": "Super Bowl"}
 WHY_ODDS = ["why_start", *(f"why_{name}" for name in WHY)]
 WHY_RECORD = ["why_record", "scored_before", "predicted_before"]  # not in files before Dec 29
+YARD_STEPS = ["start", "work", "form", "points", "defense", "experience", "record"]
+PASS_STEPS = ["start", "form", "work", "points", "defense", "experience"]
 WHY_PASSING = ["why_pass_start", *(f"why_pass_{clue}" for clue in CLUES)]
 
 
@@ -117,6 +120,71 @@ def why_passer(row):
                f"Allows {row['defense_passing_tds']:.1f} a game")
     return {"numbers": [row["team_points"], *recent, defense],
             "totals": [round(row[c], 3) for c in WHY_PASSING]}
+
+
+def why_yards(row):
+    """His number for each clue, and his chance of 100+ after it."""
+    unknown = "No earlier games"
+    known = pd.notna(row["why_yards_recent"])
+    work = (count(row["projected_carries"], "carry", "carries") + ", "
+            + count(row["projected_targets"], "target", "targets")) if known else unknown
+    allowed = ("Unknown" if pd.isna(row["why_yards_allowed"]) else
+               f"Allows {row['position']}s {row['why_yards_allowed']:.0f} a game")
+    numbers = [work, f"{row['why_yards_recent']:.0f} a game" if known else unknown, row["team_points"], allowed,
+               count(row["games_before"], "game", "games"),
+               f"Gained {row['why_yards_gained_before']:,.0f}, predicted {row['why_yards_predicted_before']:,.0f}"]
+    return {"numbers": numbers, "totals": [round(row[f"why_yards_{s}"], 4) for s in YARD_STEPS]}
+
+
+def why_pass_yards(row):
+    known = pd.notna(row["season_yards"])
+    numbers = [f"{row['season_yards']:.0f} a game" if known else "No earlier starts",
+               f"{row['recent_attempts']:.0f} a game" if known else "No earlier starts", row["team_points"],
+               "Unknown" if pd.isna(row["defense_yards"]) else f"Allows {row['defense_yards']:.0f} a game",
+               count(row["starts_before"], "start", "starts")]
+    return {"numbers": numbers, "totals": [round(row[f"why_pass300_{s}"], 4) for s in PASS_STEPS]}
+
+
+def yards_record(rows, passers):
+    """For each line: how many players the chances expected to reach it, and how many did."""
+    parts = [(passers, PASSER_LINES + INTERCEPTION_LINES), (rows, RUNNER_LINES)]
+    lines = [{"line": line, "n": len(part), "said": part[line].sum(), "actual": int(part[f"{line}_done"].sum())}
+             for part, names in parts for line in names if len(part)]
+    return lines or None
+
+
+def yards_data(rows):
+    """The yardage lines, from predictions that have them (made since December 30).
+
+    Quarterbacks are shown for passing only: they rarely reach a rushing line.
+    """
+    rows = rows[rows.yards_100.notna()].copy()
+    keys = ["game_id", "player_id"]
+    for load, columns in ((load_runners, ["rushing_yards", "receiving_yards", *RUNNER_LINES]),
+                          (load_passers, ["passing_yards", "interceptions", *PASSER_LINES, *INTERCEPTION_LINES])):
+        done = load()[[*keys, *columns]].rename(columns={c: f"{c}_done" for c in columns})
+        rows = rows.merge(done, on=keys, how="left", validate="one_to_one")
+    number = lambda x: None if pd.isna(x) else int(x)
+    chance = lambda r, lines: [round(r[line], 4) for line in lines]
+    passers = rows[rows.starting_qb].sort_values("pass_300", ascending=False)
+    rows = rows[rows.position != "QB"]
+    return {
+        "weeks": sorted(int(w) for w in rows.week.unique()),
+        "interceptions": [round(passers[line].mean(), 4) for line in INTERCEPTION_LINES] if len(passers) else None,
+        "record": yards_record(rows[rows.rushing_yards_done.notna()], passers[passers.passing_yards_done.notna()]),
+        "players": [{"game": r["game_id"], "player": r["player"], "position": r["position"], "team": r["team"],
+                     "chances": chance(r, RUNNER_LINES), "expected": round(r["why_yards_expected"]),
+                     "kind": r["why_yards_kind"], "status": r["status"], "chance": r["chance"],
+                     "finished": bool(r["finished"]),
+                     "gained": [number(r["rushing_yards_done"]), number(r["receiving_yards_done"])],
+                     "why": why_yards(r)}
+                    for r in rows.sort_values("yards_100", ascending=False).to_dict("records")],
+        "passers": [{"game": r["game_id"], "player": r["player"], "team": r["team"],
+                     "chances": chance(r, PASSER_LINES), "starts": int(r["starts_before"]),
+                     "few": r["starts_before"] < FEW_STARTS, "finished": bool(r["finished"]),
+                     "threw": number(r["passing_yards_done"]), "picks": number(r["interceptions_done"]),
+                     "why": why_pass_yards(r)}
+                    for r in passers.to_dict("records")]}
 
 
 def describe(rows):
@@ -222,7 +290,7 @@ def make_data(folder, team_folder, now):
     games = games[games.week.isin(predictions.week)]
     # Older prediction files have no game_type or breakdown columns.
     predictions["game_type"] = predictions.game_id.map(games.set_index("game_id").game_type)
-    predictions = predictions.reindex(columns=predictions.columns.union(WHY_ODDS + WHY_RECORD + WHY_PASSING))
+    predictions = predictions.reindex(columns=predictions.columns.union(WHY_ODDS + WHY_RECORD + WHY_PASSING + ["yards_100"]))
     rows = describe(predictions)
     rows["expected_tds"] = -np.log(1 - rows.run_or_catch)
     weeks = sorted(int(w) for w in rows.week.unique())
@@ -235,7 +303,7 @@ def make_data(folder, team_folder, now):
         "schedule": {"days": UPDATE_DAYS, "hour": UPDATE_HOUR},
         "rounds": {int(w): ROUNDS[kind] for w, kind in zip(playoffs.week, playoffs.game_type)},
         "test_rate": top.scored.mean(),
-        "teams": teams,
+        "teams": teams, "yards": yards_data(rows),
         "record": {"regular": live_record(rows[rows.game_type == "REG"]),
                    "playoffs": live_record(rows[rows.game_type != "REG"])},
         "games": game_list(games, rows),

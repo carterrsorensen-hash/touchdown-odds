@@ -1,6 +1,7 @@
 """Build data/processed/qb_features.parquet: one row per starting quarterback per game.
 
-passing_tds is the answer to predict (missing for games not played yet). Every recent_*
+passing_tds, passing_yards and interceptions are the answers to predict (missing for games not
+played yet). Every recent_*
 and season_* column uses only earlier games.
 
 The schedule file names the wrong starter in some past games, so for finished games the
@@ -19,6 +20,10 @@ LONG_WINDOW = 16   # about a season of starts
 QB_FEATURES = ["recent_attempts", "recent_passing_tds", "season_passing_tds", "recent_near_goal",
                "recent_yards", "starts_before", "team_points", "opponent_points",
                "defense_passing_tds"]
+# Extra clues for the yards and interceptions models only.
+QB_YARDS_FEATURES = ["season_yards", "season_attempts", "season_interceptions", "defense_yards",
+                     "defense_interceptions"]
+ANSWERS = ["passing_tds", "passing_yards", "interceptions"]
 
 
 def first_passers():
@@ -71,7 +76,8 @@ def load_starters():
 def load_passing():
     """Passing stats per player per game, with throws near the goal line."""
     stats = load("stats_player_week", ["game_id", "player_id", "opponent_team", "attempts",
-                                       "passing_yards", "passing_tds"])
+                                       "passing_yards", "passing_tds", "passing_interceptions"])
+    stats = stats.rename(columns={"passing_interceptions": "interceptions"})
     plays = pd.concat([pd.read_parquet(RAW / f"play_by_play_{y}.parquet", columns=[
         "game_id", "passer_player_id", "pass_attempt", "sack", "two_point_attempt",
         "yardline_100"]) for y in SEASONS], ignore_index=True)
@@ -89,7 +95,7 @@ def previous_average(table, group, column, window):
 
 
 def build(starters, passing):
-    numbers = ["attempts", "passing_yards", "passing_tds", "near_goal"]
+    numbers = ["attempts", "passing_yards", "passing_tds", "interceptions", "near_goal"]
     rows = starters.merge(passing.drop(columns="opponent_team"), on=["game_id", "player_id"],
                           how="left", validate="one_to_one")
     finished = rows.game_id.isin(passing.game_id)
@@ -98,19 +104,24 @@ def build(starters, passing):
     history = {"recent_attempts": ("attempts", WINDOW), "recent_yards": ("passing_yards", WINDOW),
                "recent_near_goal": ("near_goal", WINDOW),
                "recent_passing_tds": ("passing_tds", WINDOW),
-               "season_passing_tds": ("passing_tds", LONG_WINDOW)}
+               "season_passing_tds": ("passing_tds", LONG_WINDOW),
+               "season_yards": ("passing_yards", LONG_WINDOW),
+               "season_attempts": ("attempts", LONG_WINDOW),
+               "season_interceptions": ("interceptions", LONG_WINDOW)}
     for new, (column, window) in history.items():
         rows[new] = previous_average(rows, "player_id", column, window)
     rows["starts_before"] = rows.groupby("player_id").cumcount()
 
-    # All passing touchdowns allowed by the opposing defense, by any passer.
-    totals = passing.groupby(["game_id", "opponent_team"]).passing_tds.sum().rename("allowed")
+    # Everything the opposing defense allowed or intercepted, against any passer.
+    totals = passing.groupby(["game_id", "opponent_team"])[ANSWERS].sum().add_prefix("allowed_")
     rows["defense"] = rows.opponent.replace(MOVED_TEAMS)
     rows = rows.merge(totals.reset_index().rename(columns={"opponent_team": "defense"}),
                       on=["game_id", "defense"], how="left", validate="one_to_one")
-    rows["defense_passing_tds"] = previous_average(rows, "defense", "allowed", WINDOW)
+    rows["defense_passing_tds"] = previous_average(rows, "defense", "allowed_passing_tds", WINDOW)
+    rows["defense_yards"] = previous_average(rows, "defense", "allowed_passing_yards", LONG_WINDOW)
+    rows["defense_interceptions"] = previous_average(rows, "defense", "allowed_interceptions", LONG_WINDOW)
     return rows[["game_id", "season", "week", "game_type", "player_id", "player", "team", "opponent",
-                 *QB_FEATURES, "passing_tds"]]
+                 *QB_FEATURES, *QB_YARDS_FEATURES, *ANSWERS]]
 
 
 def main():

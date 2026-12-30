@@ -186,3 +186,53 @@ Chance of two or more touchdowns (2026-12-29): from the expected count with the 
 | 2025-2026 | 2.7% | 2.8% | 0.1032 | 0.1224 |
 
 Player-games given 10-30% happened slightly less often than said: 13.6% and 24.4% said, 11.2% and 20.7% happened, 2025-2026.
+
+# Yards and interceptions (2026-12-30)
+
+Predicts the chance of reaching each line. Loss is the log loss of every line added together per player-game, so it is not
+comparable with the tables above. The choice rule and pass marks were set first; they are at the top of
+`src/evaluate_yards.py`.
+
+| Rushing and receiving (100+, 200+, 150 combined), 2021-2024 | Loss | Decision |
+| --- | --- | --- |
+| Baseline: table of recent yards | 0.1435 | Baseline to beat |
+| Direct: one logistic regression per line | 0.1397 | Simplest |
+| Spread: expected yards and a gamma curve around them | 0.1398 | Rejected: no gain |
+| Spread, nudged by each player's record | 0.1383 | **Frozen for the test**: gain 0.0015 (0.0005 to 0.0024), better every year |
+
+The first run of the spread versions gave Taysom Hill, a tight end who runs, a 100% chance of 100 yards, because rushing was
+learned from tight ends alone. Quarterbacks, receivers and tight ends now share one rushing curve. The table shows the fix.
+
+| Passing (300+, 350+, 425+), 2021-2024 | Loss | Decision |
+| --- | --- | --- |
+| Baseline: league rate | 0.7575 | Baseline to beat |
+| Direct | 0.7020 | **Frozen for the test** |
+| Direct, betting lines only | 0.7129 | Rejected: worse |
+| Spread | 0.7050 | Rejected: worse |
+| Spread, nudged | 0.7012 | Rejected: gain within luck (-0.0040 to 0.0056) |
+
+| Interceptions (1+, 2+), 2021-2024 | Loss | Gain over the league rate |
+| --- | --- | --- |
+| League rate | 1.1549 | **Kept** |
+| Betting lines only | 1.1515 | 0.0034 (-0.0031 to 0.0095) |
+| All clues | 1.1509 | 0.0040 (-0.0033 to 0.0111) |
+| Betting lines, nudged by career record (added after the first run) | 1.1516 | 0.0033 (-0.0069 to 0.0127) |
+
+## Final test, 2025 and 2026 (through week 16): passed
+
+Run once with `src/evaluate_yards.py --test`. Design fingerprint: a9ff45cb54d8.
+
+| Model | Overall | 2025 | 2026 | Gain over baseline |
+| --- | --- | --- | --- | --- |
+| Rushing and receiving: baseline | 0.1339 | 0.1317 | 0.1364 | |
+| Rushing and receiving: direct, for comparison | 0.1299 | 0.1279 | 0.1321 | 0.0040 (0.0022 to 0.0058) |
+| **Rushing and receiving: nudged spread** | **0.1304** | **0.1269** | **0.1343** | 0.0035 (0.0015 to 0.0054) |
+| Passing: baseline | 0.6551 | 0.6426 | 0.6693 | |
+| **Passing: direct** | **0.6069** | **0.5945** | **0.6210** | 0.0482 (0.0273 to 0.0687) |
+
+All three marks passed for both. Largest miss in a group of 300+ was 4.8 points (limit 5), and 3.8 points for passing.
+
+1. The nudged spread did not beat the direct model here, so its advantage is not confirmed. It was kept, as frozen.
+2. Passing chances ran high: 17.3% said and 14.4% happened for 300+, 6.0% and 4.4% for 350+.
+3. 200+ happened 10 times and 150 combined 12 times, too few to judge those chances closely.
+4. Interceptions, league rate: 50.7% said and 49.9% happened for one or more.

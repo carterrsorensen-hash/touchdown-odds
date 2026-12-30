@@ -12,9 +12,10 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from build_availability import build as build_availability  # noqa: E402
-from build_features import FEATURES, KEYS, build, load_inputs  # noqa: E402
+from build_features import FEATURES, KEYS, YARDS_FEATURES, build, load_inputs  # noqa: E402
 
-RESULTS = ["carries", "targets", "rushing_tds", "receiving_tds", "offense_snaps"]
+RESULTS = ["carries", "targets", "rushing_tds", "receiving_tds", "offense_snaps",
+           "rushing_yards", "receiving_yards", "receiving_air_yards"]
 
 
 def main():
@@ -35,7 +36,7 @@ def main():
 
         def split(table):
             known = (table.season < season) | ((table.season == season) & (table.week <= week))
-            columns = KEYS + FEATURES
+            columns = KEYS + FEATURES + YARDS_FEATURES
             return (table.loc[known, columns].reset_index(drop=True),
                     table.loc[~known, columns].reset_index(drop=True))
 

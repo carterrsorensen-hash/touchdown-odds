@@ -3,14 +3,15 @@
 One row per offensive player per game, playoffs included, with at least one offensive snap.
 `scored` is 1 if he had a rushing or receiving touchdown, otherwise 0.
 
-carries, targets, touchdowns and offense_snaps describe the game itself, so they
+carries, targets, touchdowns, yards and offense_snaps describe the game itself, so they
 must not be used to predict that same game.
 """
 import pandas as pd
 
 from config import FIRST_SEASON, POSITIONS, PROCESSED, RAW, SEASONS
 
-STATS = ["carries", "targets", "rushing_tds", "receiving_tds"]
+STATS = ["carries", "targets", "rushing_tds", "receiving_tds", "rushing_yards", "receiving_yards",
+         "receiving_air_yards"]
 
 
 def load(name, columns):

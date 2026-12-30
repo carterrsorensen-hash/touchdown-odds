@@ -15,6 +15,7 @@ from build_player_games import load_games, regular_season
 from config import CURRENT_SEASON, PROCESSED, ROOT
 from count_models import ShrunkOdds, load_counts
 from qb_models import CHOSEN_MODEL, OUTCOMES, BettingLines
+from yards_models import CHOSEN, VERSIONS, load_passers, load_runners
 
 PREDICTIONS = ROOT / "output" / "predictions"
 EASTERN = ZoneInfo("America/New_York")  # kickoff times in games.csv are Eastern
@@ -47,7 +48,7 @@ def upcoming_players(games, starters, availability):
 
 
 def predict_touchdowns(games, starters):
-    """Chance of at least one rushing or receiving touchdown, if the player plays."""
+    """Chance of a rushing or receiving touchdown and of each yardage line, if the player plays."""
     player_games, goal_line, schedule, availability = build_features.load_inputs()
     blank = upcoming_players(games, starters, availability)
     table = build_features.build(pd.concat([player_games, blank], ignore_index=True),
@@ -61,6 +62,8 @@ def predict_touchdowns(games, starters):
     model = ShrunkOdds().fit(regular_season(load_counts()))
     rows["run_or_catch"] = model.odds(rows)
     rows = rows.join(model.why(rows)).join(model.record(rows)[["scored_before", "predicted_before"]])
+    yards = VERSIONS["runners"][CHOSEN["runners"]]().fit(regular_season(load_runners()))
+    rows = rows.join(yards.predict(rows)).join(yards.why(rows).add_prefix("why_yards_"))
     rows = rows.merge(availability[["game_id", "player_id", *DETAILS]],
                       on=["game_id", "player_id"], how="left", validate="one_to_one")
     # Teams give final injury labels a day or two before the game.
@@ -70,7 +73,7 @@ def predict_touchdowns(games, starters):
 
 
 def predict_passing(games):
-    """Chances of 0, 1, 2 and 3+ passing touchdowns, from the model in use and betting lines."""
+    """Chances of 0, 1, 2 and 3+ passing touchdowns, each passing yardage line and interceptions."""
     table = build_qb_features.build(build_qb_features.load_starters(),
                                     build_qb_features.load_passing())
     finished = regular_season(table[table.passing_tds.notna()])
@@ -80,8 +83,12 @@ def predict_passing(games):
     rows[[f"pass_{k}" for k in OUTCOMES]] = model.predict(rows)
     rows = rows.join(model.why(rows))
     rows["betting_lines_passing_tds"] = BettingLines().fit(finished).expected(rows)
-    return rows.drop(columns=["season", "week", "game_type", "player", "team", "opponent",
-                              "passing_tds", "team_points"])
+    past, quarterbacks = regular_season(load_passers()), rows.assign(position="QB")
+    yards, interceptions = (VERSIONS[part][CHOSEN[part]]().fit(past) for part in ("passers", "interceptions"))
+    rows = rows.join(yards.predict(quarterbacks)).join(yards.why(quarterbacks).add_prefix("why_pass300_"))
+    rows = rows.join(interceptions.predict(quarterbacks))
+    return rows.drop(columns=["season", "week", "game_type", "player", "team", "opponent", "team_points",
+                              "opponent_points", *build_qb_features.ANSWERS])
 
 
 def predict(games, now):

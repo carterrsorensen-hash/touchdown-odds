@@ -1,8 +1,8 @@
 # Fantasy Football Model
 
 Predicts each NFL player's odds of scoring a touchdown in a given week.
-A dashboard shows the odds, why the model gave them and how earlier ones turned out. It also shows each team's win chance and
-expected points.
+A dashboard shows the odds, why the model gave them and how earlier ones turned out. It also shows each player's chance
+of reaching the yardage lines, and each team's win chance and expected points.
 
 ## Layout
 
@@ -25,6 +25,8 @@ expected points.
 | `src/evaluate_teams.py` | Scores the team models; `--test` was the one-time test, already run |
 | `src/count_models.py` | Expected touchdowns: the touchdown odds converted to an average, nudged by each player's record |
 | `src/evaluate_counts.py` | Scores the expected touchdown models; `--test` was the one-time test, already run |
+| `src/yards_models.py` | Chances of 100+, 200+ and 150 combined yards, 300+, 350+ and 425+ passing yards, and interceptions; `CHOSEN` names the ones in use |
+| `src/evaluate_yards.py` | Scores the yards models; `--test` was the one-time test, already run |
 | `src/predict_week.py` | Predicts this week's games that have not started; saves a new dated file each run |
 | `src/predict_teams.py` | Predicts every game that has betting lines; saves a new dated file each run |
 | `src/build_dashboard.py` | Builds `output/dashboard.html` from saved predictions and finished games |

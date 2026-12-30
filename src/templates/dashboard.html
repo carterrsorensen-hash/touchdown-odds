@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NFL predictions</title>
-<meta name="description" content="Weekly NFL touchdown odds and win chances, with a record of how earlier ones turned out.">
+<meta name="description" content="Weekly NFL touchdown odds, yardage chances and win chances, with a record of how earlier ones turned out.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2316734a' d='M1 16Q16-2 31 16Q16 34 1 16Z'/%3E%3C/svg%3E">
 <style>
 :root{color-scheme:light;--page:#fff;--ink:#161a18;--ink2:#626b66;--line:#e6e9e7;--accent:#16734a;--track:#e8eeea}
@@ -72,7 +72,7 @@ footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-si
 </head>
 <body>
 <main>
-<nav aria-label="Predictions"><a href="#touchdowns">Touchdowns</a><a href="#teams">Teams</a></nav>
+<nav aria-label="Predictions"><a href="#touchdowns">Touchdowns</a><a href="#yards">Yards</a><a href="#teams">Teams</a></nav>
 <header>
   <h1 id="title"></h1>
   <p class="sub" id="updated"></p>
@@ -113,6 +113,38 @@ footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-si
 <section>
   <h2>Before you set a lineup</h2>
   <ul id="cautions"></ul>
+</section>
+</div>
+
+<div id="yards-view" hidden>
+<section class="first" id="running">
+  <h2>Rushing and receiving</h2>
+  <p class="sub">Chance of reaching each number of yards, if he plays. Select a player to see why.</p>
+  <div id="runners"></div>
+  <button type="button" class="more" id="more-runners"></button>
+  <p class="note" id="runners-note"></p>
+</section>
+
+<section class="first" id="passing">
+  <h2>Passing</h2>
+  <p class="sub">Each starter's chance of reaching each number of passing yards. Select one to see why.</p>
+  <div id="throwers"></div>
+  <p class="note" id="throwers-note"></p>
+</section>
+
+<section id="picks">
+  <h2>Interceptions thrown</h2>
+  <p class="sub" id="interceptions"></p>
+</section>
+
+<section>
+  <h2>How the chances have done</h2>
+  <div id="yards-record" class="record"></div>
+</section>
+
+<section>
+  <h2>Before you count on yards</h2>
+  <ul id="yards-cautions"></ul>
 </section>
 </div>
 
@@ -183,6 +215,8 @@ const playerWhy = why => Object.assign(why, { label: r => `Why ${why.show(r.why.
   body: r => [steps(r, why), el('p', { className: 'note', textContent: 'This shows why the model gave the number. Similar clues share the credit.' })] });
 const WHY_ODDS = playerWhy({ show: pct, digits: 0, total: 'Odds', clues: ['Expected workload', "Team's expected points", 'Recent touchdowns', 'Work near the goal line', "Opponent's defense", 'Experience', 'Scoring record'] });
 const WHY_PASSING = playerWhy({ show: v => v.toFixed(1), digits: 1, total: 'Expected', clues: ["Team's expected points", 'Touchdown passes, last 16 starts', 'Recent throws', "Opponent's defense"] });
+const WHY_YARDS = playerWhy({ show: pct, digits: 0, total: '100+ yards', clues: ['Expected workload', 'Recent yards', "Team's expected points", "Opponent's defense", 'Experience', 'Yards record'] });
+const WHY_THROWS = playerWhy({ show: pct, digits: 0, total: '300+ yards', clues: ['Yards, last 16 starts', 'Recent throws', "Team's expected points", "Opponent's defense", 'Experience'] });
 const NO_WHY = ' Rows without an arrow were saved before breakdowns were added.', someLack = rows => rows.some(r => !r.why) ? NO_WHY : '';
 
 const LIMIT = 25, HOUR = 36e5, loaded = Date.now();
@@ -206,20 +240,20 @@ if (Date.now() > due + 2 * HOUR) { $('late').hidden = false; $('late').textConte
 if (location.protocol === 'file:') document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - loaded > HOUR / 2) location.reload(); });
 
 const status = g => g.finished || g.score ? (g.predicted ? 'Final' : 'Final, no odds saved') : g.kickoff && new Date(g.kickoff) < Date.now() ? 'Started' : !g.predicted ? (g.points ? 'Not predicted yet' : 'Waiting for betting lines') : g.final ? 'Injury labels final' : 'Injury labels pending';
+const small = v => v < .005 ? '<1%' : pct(v), bar = v => { const fill = el('span'); fill.style.width = v * 100 + '%'; return el('div', {}, pct(v), el('i', {}, fill)); };
 const inView = r => byId[r.game].week === week && (!game || r.game === game);
 
 const PLAYERS_NOTE = 'Expected TDs is his average for a game like this, not counting touchdown passes. 2+ TDs is his chance of scoring at least twice. Players with less than a 50% chance to play, and backup quarterbacks, are left out. Carries + targets is his expected work. "Pending" means his team has not given its final injury label.';
 function drawPlayers() {
   const all = D.players.filter(r => inView(r) && (position === 'All' || r.position === position)), rows = showAll ? all : all.slice(0, LIMIT);
-  const odds = r => { const fill = el('span'); fill.style.width = r.odds * 100 + '%'; return el('div', {}, pct(r.odds), el('i', {}, fill)); };
-  $('players').replaceChildren(table([['Player', 'who', r => who(r.player, `${r.position}, ${matchup(r)}`)], ['Odds', 'odds', odds], ['Expected TDs', 'n', r => r.expected.toFixed(2), 'Expected TDs'], ['2+ TDs', 'n', r => r.two < .005 ? '<1%' : pct(r.two), '2+ TDs'],
+  $('players').replaceChildren(table([['Player', 'who', r => who(r.player, `${r.position}, ${matchup(r)}`)], ['Odds', 'odds', r => bar(r.odds)], ['Expected TDs', 'n', r => r.expected.toFixed(2), 'Expected TDs'], ['2+ TDs', 'n', r => small(r.two), '2+ TDs'],
     ...(all.some(r => r.result) ? [['Result', '', r => r.result === 'Scored' ? mark('✓ Scored', 'hit') : r.result ? mark(r.result, 'quiet') : []]] : []),
     ['Injury report', '', r => mark(r.status, /^No/.test(r.status) ? 'quiet' : 'flag')], ['Chance to play', 'n', r => r.chance, 'Chance to play'],
     ['Carries + targets', 'n', r => r.work.toFixed(0), 'Carries + targets'], ['Team points', 'n', r => r.points.toFixed(1), 'Team points']], rows, 'rows', WHY_ODDS));
   $('players-note').textContent = PLAYERS_NOTE + someLack(all);
-  $('more').hidden = all.length <= LIMIT;
-  $('more').textContent = showAll ? `Show top ${LIMIT}` : `Show all ${all.length}`;
+  more($('more'), all);
 }
+const more = (button, all) => { button.hidden = all.length <= LIMIT; button.textContent = showAll ? `Show top ${LIMIT}` : `Show all ${all.length}`; };
 function drawPassers() {
   const rows = D.passers.filter(inView), few = rows.filter(r => r.few);
   $('passers').replaceChildren(table([['Quarterback', 'who', r => who(r.player + (r.few ? '*' : ''), matchup(r))], ['Expected', 'n main', r => r.expected.toFixed(1)],
@@ -230,7 +264,6 @@ function drawPassers() {
 }
 function drawGames() {
   const games = D.games.filter(g => g.week === week);
-  $('game').replaceChildren(el('option', { value: '', textContent: 'All games' }), ...games.filter(g => g.predicted).map(g => el('option', { value: g.id, textContent: nameOf(g) })));
   $('games').replaceChildren(table([['Game', 'who', g => who(nameOf(g), g.kickoff ? when(g.kickoff) : 'Time not set')],
     ['Points', 'n main', g => g.score ? g.score.join(' – ') : g.points ? g.points.map(v => v.toFixed(1)).join(' – ') : '–'], ['Status', 'n quiet', status]], games));
 }
@@ -262,6 +295,46 @@ function showRecord(host, R) {
     el('p', { className: 'note', textContent: (R.passing ? `Passing model against betting lines alone, by log loss (lower is better): ${R.passing.model.toFixed(3)} and ${R.passing.lines.toFixed(3)}. ` : '') + 'A few weeks of results are mostly luck, so expect these to swing.' }));
 }
 
+// Yards.
+const Y = D.yards;
+function drawRunners() {
+  const all = Y.players.filter(r => inView(r) && (position === 'All' || r.position === position)), rows = showAll ? all : all.slice(0, LIMIT);
+  const gained = r => { if (!r.finished) return '–'; if (r.gained[0] === null) return mark('Did not play', 'quiet'); const best = Math.max(...r.gained); return mark(`${best >= 100 ? '✓ ' : ''}${r.gained[0]} rushing, ${r.gained[1]} receiving`, best >= 100 ? 'hit' : 'quiet'); };
+  $('runners').replaceChildren(table([['Player', 'who', r => who(r.player, `${r.position}, ${matchup(r)}`)], ['100+ yards', 'odds', r => bar(r.chances[0])],
+    ['200+ yards', 'n', r => small(r.chances[1]), '200+ yards'], ['150 combined', 'n', r => small(r.chances[2]), '150 combined'], ['Expected yards', 'n', r => `${r.expected} ${r.kind}`, 'Expected'],
+    ...(all.some(r => r.finished) ? [['Result', '', gained]] : []),
+    ['Injury report', '', r => mark(r.status, /^No/.test(r.status) ? 'quiet' : 'flag')], ['Chance to play', 'n', r => r.chance, 'Chance to play']], rows, 'rows', WHY_YARDS));
+  $('runners-note').textContent = '100+ and 200+ count rushing or receiving yards alone, not added together. 150 combined means rushing plus receiving yards reach 150 with neither reaching 100. Expected yards is his average, in whichever he gains more. Quarterbacks have their own table, for passing, under QB. Players with less than a 50% chance to play are left out.';
+  more($('more-runners'), all);
+}
+function drawThrowers() {
+  const rows = Y.passers.filter(inView), few = rows.filter(r => r.few);
+  $('throwers').replaceChildren(table([['Quarterback', 'who', r => who(r.player + (r.few ? '*' : ''), matchup(r))], ['300+ yards', 'odds', r => bar(r.chances[0])],
+    ['350+ yards', 'n', r => small(r.chances[1]), '350+ yards'], ['425+ yards', 'n', r => small(r.chances[2]), '425+ yards'],
+    ...(rows.some(r => r.finished) ? [['Threw', 'n', r => r.threw === null ? (r.finished ? 'Did not start' : '–') : `${r.threw} yards, ${r.picks} intercepted`, 'Threw']] : [])], rows, 'rows', WHY_THROWS));
+  $('throwers-note').textContent = few.length ? `* Little to go on: ${list(few.map(r => `${r.player} (${r.starts} earlier start${r.starts === 1 ? '' : 's'})`))}.` : '';
+}
+const LINES = { yards_100: '100+ rushing or receiving', yards_200: '200+ rushing or receiving', combined_150: '150 combined', pass_300: '300+ passing', pass_350: '350+ passing', pass_425: '425+ passing', int_1: 'One or more interceptions', int_2: 'Two or more interceptions' };
+// Quarterbacks get passing only, everyone else rushing and receiving only.
+function drawYards() {
+  const passing = position === 'QB';
+  $('running').hidden = passing; $('passing').hidden = $('picks').hidden = !passing;
+  if (passing) drawThrowers(); else drawRunners();
+  drawYardsNotes(passing);
+}
+function drawYardsNotes(passing) {
+  const host = $('yards-record'), record = (Y.record || []).filter(r => /^(pass|int)/.test(r.line) === passing), some = v => v < 9.95 ? v.toFixed(1) : v.toFixed(0);
+  host.replaceChildren();
+  if (!record.length) host.append(el('p', { className: 'sub', textContent: 'No game with saved yardage chances has finished yet. Results appear at the first update after a game ends.' }));
+  else host.append(table([['Line', '', r => LINES[r.line]], ['Players', 'n', r => String(r.n)], ['Model expected', 'n', r => some(r.said)], ['Reached it', 'n', r => String(r.actual)]], record, ''),
+    el('p', { className: 'note', textContent: 'A few weeks of results are mostly luck, so expect these to swing.' }));
+  $('interceptions').textContent = Y.interceptions ? `Any starter has about a ${pct(Y.interceptions[0])} chance of throwing at least one and ${pct(Y.interceptions[1])} of throwing two or more. Every starter gets the same chance, because nothing we tested could reliably tell them apart.` : '';
+  $('yards-cautions').replaceChildren(...[...(passing ? ['Even good matchups usually miss. In the 2025 and 2026 test, starters given a 30–40% chance of 300+ yards reached it 31% of the time.',
+    'These chances may run a little high. In that test the model expected 17% of starters to reach 300 yards, and 14% did.'] : ['Even the best bets usually miss. In the 2025 and 2026 test, players given a 30–40% chance of 100+ yards reached it 35% of the time.',
+    'Games of 200+ yards and 150 combined each happen only about 6 times a season, so those chances are rough.']),
+    'If someone is inactive, ignore his chances. Inactive players are announced about 90 minutes before kickoff.'].map(t => el('li', { textContent: t })));
+}
+
 // Teams. A game is shown from the favorite's side.
 const T = D.teams, upcoming = w => T.games.filter(g => g.week === w && !g.score && new Date(g.kickoff) > Date.now()).length;
 const favorite = g => { const home = g.win >= .5, turn = p => home ? [p[1], p[0]] : p, chance = v => home ? v : 1 - v;
@@ -277,9 +350,8 @@ const WHY_TEAM = { label: r => `Why ${pct(r.chance)} for ${r.team}`, body: r => 
 } };
 function drawTeams() {
   const rows = T.games.filter(g => g.week === week).map(favorite).sort((a, b) => b.chance - a.chance);
-  const bar = r => { const fill = el('span'); fill.style.width = r.chance * 100 + '%'; return el('div', {}, pct(r.chance), el('i', {}, fill)); };
   const result = r => { if (!r.score) return new Date(r.kickoff) < Date.now() ? mark('Started', 'quiet') : []; const [a, b] = r.score; return mark(`${a > b ? '✓ Won' : a < b ? 'Lost' : 'Tied'} ${a}–${b}`, a > b ? 'hit' : 'quiet'); };
-  $('favorites').replaceChildren(rows.length ? table([['Favorite', 'who', r => who(r.team, `${r.place} ${r.other}, ${when(r.kickoff)}`)], ['Win chance', 'odds', bar],
+  $('favorites').replaceChildren(rows.length ? table([['Favorite', 'who', r => who(r.team, `${r.place} ${r.other}, ${when(r.kickoff)}`)], ['Win chance', 'odds', r => bar(r.chance)],
     ...(rows.some(r => r.score || new Date(r.kickoff) < Date.now()) ? [['Result', '', result]] : []),
     ['Expected points', 'n', r => r.points[0].toFixed(1), 'Expected points'], ['Points allowed', 'n', r => r.points[1].toFixed(1), 'Points allowed']], rows, 'rows', WHY_TEAM)
     : el('p', { className: 'note', textContent: 'No games have betting lines yet.' }));
@@ -297,28 +369,33 @@ function drawTeamNotes() {
     'Late in the season, teams with nothing to play for may rest starters.'].map(t => el('li', { textContent: t })));
 }
 
+const TITLES = { touchdowns: 'touchdown odds', yards: 'yardage chances', teams: 'win chances' };
+const drawTables = () => { if (view === 'yards') drawYards(); else { drawPlayers(); drawPassers(); } };
 function draw() {
-  const teams = view === 'teams';
-  $('title').textContent = teams ? (week ? `${weekName(week)} win chances` : 'Win chances') : `${weekName(week)} touchdown odds`;
-  if (teams) drawTeams(); else { drawGames(); drawPlayers(); drawPassers(); drawCautions(); }
+  const title = TITLES[view];
+  $('title').textContent = week ? `${weekName(week)} ${title}` : title[0].toUpperCase() + title.slice(1);
+  $('game').replaceChildren(el('option', { value: '', textContent: 'All games' }), ...D.games.filter(g => g.week === week && g.predicted).map(g => el('option', { value: g.id, textContent: nameOf(g) })));
+  if (view === 'teams') drawTeams(); else drawTables();
+  if (view === 'touchdowns') { drawGames(); drawCautions(); }
 }
-// The address remembers the tab, so a link can open either one.
+// The address remembers the tab, so a link can open any one.
 function show() {
-  view = location.hash === '#teams' ? 'teams' : 'touchdowns';
-  const teams = view === 'teams', weeks = teams ? T.weeks : D.weeks;
-  week = teams ? T.weeks.find(w => upcoming(w) > 1) ?? T.weeks.at(-1) : D.weeks.at(-1); game = ''; showAll = false;
+  view = location.hash.slice(1) in TITLES ? location.hash.slice(1) : 'touchdowns';
+  const teams = view === 'teams', weeks = { touchdowns: D, yards: Y, teams: T }[view].weeks;
+  week = teams ? T.weeks.find(w => upcoming(w) > 1) ?? T.weeks.at(-1) : weeks.at(-1); game = ''; showAll = false;
   for (const a of document.querySelectorAll('nav a')) a.hash === '#' + view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-  $('teams-view').hidden = !teams; $('touchdowns-view').hidden = teams; $('positions').hidden = teams; $('game').hidden = teams;
+  for (const name in TITLES) $(name + '-view').hidden = name !== view;
+  $('positions').hidden = $('game').hidden = teams;
   $('week').replaceChildren(...weeks.slice().reverse().map(w => el('option', { value: w, textContent: weekName(w), selected: w === week })));
   $('week').hidden = weeks.length < 2; $('filters').hidden = teams && weeks.length < 2;
   draw();
 }
 
-for (const p of ['All', 'QB', 'RB', 'WR', 'TE']) $('positions').append(el('button', { type: 'button', textContent: p, onclick: () => { position = p; showAll = false; press(); drawPlayers(); } }));
+for (const p of ['All', 'QB', 'RB', 'WR', 'TE']) $('positions').append(el('button', { type: 'button', textContent: p, onclick: () => { position = p; showAll = false; press(); drawTables(); } }));
 const press = () => { for (const b of $('positions').children) b.setAttribute('aria-pressed', b.textContent === position); };
 $('week').onchange = e => { week = +e.target.value; game = ''; showAll = false; draw(); };
-$('game').onchange = e => { game = e.target.value; showAll = false; drawPlayers(); drawPassers(); };
-$('more').onclick = () => { showAll = !showAll; drawPlayers(); };
+$('game').onchange = e => { game = e.target.value; showAll = false; drawTables(); };
+$('more').onclick = $('more-runners').onclick = () => { showAll = !showAll; drawTables(); };
 window.onhashchange = show;
 press(); show(); drawRecord(); drawTeamNotes();
 </script>
