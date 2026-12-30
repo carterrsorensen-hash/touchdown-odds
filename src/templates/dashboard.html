@@ -66,6 +66,7 @@ footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-si
   .whys td.who{flex-basis:calc(100% - 128px)}.rows>tbody>tr>td.arrow{flex:0 0 30px;order:1}.open{width:44px;height:44px;margin:-9px -7px}
   .rows>tbody>tr>td:empty:not(.arrow){display:none}
   .rows td[data-l]::before{content:attr(data-l) " ";color:var(--ink2)}
+  .rows td.odds[data-l]{flex-basis:84px}.rows td.odds[data-l]::before{display:block;font-size:12px;font-weight:400;line-height:1.3}#yards-view td.who{flex-basis:calc(100% - 142px)}
   .record th,.record td{padding-right:12px}.record th:last-child,.record td:last-child{padding-right:0}}
 @media print{nav,.filters,.more{display:none}}
 </style>
@@ -119,7 +120,7 @@ footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-si
 <div id="yards-view" hidden>
 <section class="first" id="running">
   <h2>Rushing and receiving</h2>
-  <p class="sub">Chance of reaching each number of yards, if he plays. Select a player to see why.</p>
+  <p class="sub">The large percentage is each player's chance of 100 or more rushing or receiving yards, if he plays. Select one to see why.</p>
   <div id="runners"></div>
   <button type="button" class="more" id="more-runners"></button>
   <p class="note" id="runners-note"></p>
@@ -127,7 +128,7 @@ footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line);font-si
 
 <section class="first" id="passing">
   <h2>Passing</h2>
-  <p class="sub">Each starter's chance of reaching each number of passing yards. Select one to see why.</p>
+  <p class="sub">The large percentage is each starter's chance of throwing for 300 yards or more. Select one to see why.</p>
   <div id="throwers"></div>
   <p class="note" id="throwers-note"></p>
 </section>
@@ -300,7 +301,7 @@ const Y = D.yards;
 function drawRunners() {
   const all = Y.players.filter(r => inView(r) && (position === 'All' || r.position === position)), rows = showAll ? all : all.slice(0, LIMIT);
   const gained = r => { if (!r.finished) return '–'; if (r.gained[0] === null) return mark('Did not play', 'quiet'); const best = Math.max(...r.gained); return mark(`${best >= 100 ? '✓ ' : ''}${r.gained[0]} rushing, ${r.gained[1]} receiving`, best >= 100 ? 'hit' : 'quiet'); };
-  $('runners').replaceChildren(table([['Player', 'who', r => who(r.player, `${r.position}, ${matchup(r)}`)], ['100+ yards', 'odds', r => bar(r.chances[0])],
+  $('runners').replaceChildren(table([['Player', 'who', r => who(r.player, `${r.position}, ${matchup(r)}`)], ['Chance of 100+ yards', 'odds', r => bar(r.chances[0]), '100+ yards'],
     ['200+ yards', 'n', r => small(r.chances[1]), '200+ yards'], ['150 combined', 'n', r => small(r.chances[2]), '150 combined'], ['Expected yards', 'n', r => `${r.expected} ${r.kind}`, 'Expected'],
     ...(all.some(r => r.finished) ? [['Result', '', gained]] : []),
     ['Injury report', '', r => mark(r.status, /^No/.test(r.status) ? 'quiet' : 'flag')], ['Chance to play', 'n', r => r.chance, 'Chance to play']], rows, 'rows', WHY_YARDS));
@@ -309,7 +310,7 @@ function drawRunners() {
 }
 function drawThrowers() {
   const rows = Y.passers.filter(inView), few = rows.filter(r => r.few);
-  $('throwers').replaceChildren(table([['Quarterback', 'who', r => who(r.player + (r.few ? '*' : ''), matchup(r))], ['300+ yards', 'odds', r => bar(r.chances[0])],
+  $('throwers').replaceChildren(table([['Quarterback', 'who', r => who(r.player + (r.few ? '*' : ''), matchup(r))], ['Chance of 300+ yards', 'odds', r => bar(r.chances[0]), '300+ yards'],
     ['350+ yards', 'n', r => small(r.chances[1]), '350+ yards'], ['425+ yards', 'n', r => small(r.chances[2]), '425+ yards'],
     ...(rows.some(r => r.finished) ? [['Threw', 'n', r => r.threw === null ? (r.finished ? 'Did not start' : '–') : `${r.threw} yards, ${r.picks} intercepted`, 'Threw']] : [])], rows, 'rows', WHY_THROWS));
   $('throwers-note').textContent = few.length ? `* Little to go on: ${list(few.map(r => `${r.player} (${r.starts} earlier start${r.starts === 1 ? '' : 's'})`))}.` : '';
