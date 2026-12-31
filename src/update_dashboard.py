@@ -5,7 +5,8 @@ import sys
 from config import ROOT
 
 STEPS = ["download", "build_player_games", "build_availability", "build_features",
-         "build_qb_features", "build_defender_features", "predict_week", "predict_teams", "predict_defenders", "build_dashboard"]
+         "build_qb_features", "build_defender_features", "build_kicking_features", "predict_week", "predict_teams",
+         "predict_defenders", "predict_kicking", "build_dashboard"]
 
 for step in STEPS:
     print(f"--- {step}", flush=True)

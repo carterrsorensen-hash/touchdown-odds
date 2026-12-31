@@ -279,4 +279,49 @@ Marks 1 and 2 passed for all four. Mark 3 passed for sacks, interceptions and fo
 The change: the chance of a sack is now fitted to how often sacks bunch in one game, and the big-play chance adds the other two to
 it, so it can never be below the sack chance. On 2021-2024 the big-play chance improved in every season (gain 0.0003, 0.0001 to
 0.0005). On 2025-2026 the 50-70% group now says 57% and 52% happened (384), but those seasons are no longer a fair test
-of it; the live record will be. Fingerprint in use: 314755f568f5.
+of it; the live record will be. Fingerprint in use: 314755f568f5. (Now b6a3768f006e: rearranged so the
+kicking models can share it. Every prediction and breakdown for week 17 came out identical.)
+
+# Kicking (2026-12-31)
+
+Predicts how many field goals (under 50 yards, and 50 or longer), extra points, punts and punts inside the 20 to expect from each
+team's kicker and punter. Loss is the Poisson log loss of the count. The choice rule and pass marks were set first; they are at the
+top of `src/evaluate_kicking.py`.
+
+A first run, on 2021-2024, guessed 0.20 long field goals a game when 0.29 happened, and 4.36 punts when 3.92 did, because both have
+changed since 2016. Every version was then rebuilt to predict relative to the league's average over about the last season.
+
+| 2021-2024, about 2,150 games each | Goals under 50 | Goals 50+ | Extra points | Punts | Inside the 20 |
+| --- | --- | --- | --- | --- | --- |
+| Baseline: league average, last two seasons | 1.4633 | 0.6874 | 1.7454 | 2.0218 | 1.5191 |
+| Betting lines only | **1.4617** | **0.6847** | 1.6844 | 1.9769 | **1.5105** |
+| All clues | 1.4628 | 0.6831 | 1.6838 | **1.9747** | 1.5083 |
+| Betting lines, nudged by each player's record | 1.4618 | 0.6793 | **1.6828** | 1.9753 | 1.5093 |
+| All clues and weather | 1.4633 | 0.6783 | 1.6833 | 1.9720 | 1.5062 |
+
+Bold is what the test used. The punts choice barely cleared the rule (gain 0.0023, 0.00003 to 0.0045).
+
+Weather (wind, temperature and rain at kickoff, from Open-Meteo) clearly matters for a single kick: from 40-49 yards, 81% are made in
+wind under 5 mph and 67% in wind over 15. It added little to predicting a whole game. By the rule it did narrowly qualify for punts
+(gain over all clues 0.0026, 0.00002 to 0.0053), but it was left out: the trial used the weather that happened, a forecast can only do
+worse, and every update would have relied on another service. The other four stats did not qualify.
+
+## Final test, 2025 and 2026 (through week 16): extra points and punts passed, the rest failed
+
+Run once with `src/evaluate_kicking.py --test`, about 1,020 games each. Design fingerprint: 8f4347625272.
+
+| Stat | Baseline | Chosen | Gain (95% interval) | Expected | Happened |
+| --- | --- | --- | --- | --- | --- |
+| Goals under 50 | 1.4737 | 1.4727 | 0.0009 (-0.0045 to 0.0066) | 1.368 | 1.393 |
+| Goals 50+ | 0.7617 | 0.7637 | -0.0020 (-0.0050 to 0.0010) | 0.352 | 0.348 |
+| Extra points | 1.7447 | 1.6703 | 0.0743 (0.0581 to 0.0910) | 2.219 | 2.210 |
+| Punts | 1.9968 | 1.9535 | 0.0433 (0.0264 to 0.0602) | 3.523 | 3.657 |
+| Inside the 20 | 1.5044 | 1.4959 | 0.0085 (-0.0005 to 0.0181) | 1.455 | 1.450 |
+
+Mark 3 passed for both main chances. As the marks required, field goals and punts inside the 20 now use the league's average for
+everyone. That left nothing to rank players by, so the page leads with 3 or more extra points and 4 or more punts. Both were picked
+after the test. They stay within the same limits on 2025-2026 (worst group: 3 or more extra points, 54% said and 63% happened, 134
+games), but only the live record can test them fairly.
+
+Punt yards are expected punts times the punter's average so far: 184.0 said and 184.0 happened on 2021-2024, 165.8 and 173.6 on
+2025-2026. Fingerprint in use: ef8b08824e0d.

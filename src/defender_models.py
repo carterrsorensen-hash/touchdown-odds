@@ -41,7 +41,6 @@ WHY_STEPS = ["start", "work", "role", "form", "opponent", "points", "experience"
 # Clues go in as log(1 + bend * clue), so their effect levels off. Sacks per game are too small for a plain
 # log to bend, which made the best rushers' chances run high.
 BEND = {"tackles": 1, "sacks": 5, "interceptions": 1, "forced_fumbles": 1}
-CLUES = {stat: [clue for group in groups.values() for clue in group] for stat, groups in WHY.items()}
 
 
 def load_defenders():
@@ -82,11 +81,12 @@ class Counted:
     """Poisson regression, with separate weights for each position."""
 
     def __init__(self, stat):
-        self.stat, self.clues = stat, CLUES[stat]
+        self.stat, self.groups, self.bend = stat, WHY[stat], BEND[stat]
+        self.clues = [clue for group in self.groups.values() for clue in group]
 
     def _model(self):
         return make_pipeline(SimpleImputer(strategy="median", add_indicator=True),
-                             FunctionTransformer(lambda x: np.log1p(BEND[self.stat] * np.clip(x, 0, None))),
+                             FunctionTransformer(lambda x: np.log1p(self.bend * np.clip(x, 0, None))),
                              StandardScaler(), PoissonRegressor(alpha=1e-3, max_iter=3000))
 
     def fit(self, table):
@@ -102,7 +102,7 @@ class Counted:
 
     def why(self, table):
         """The average for a typical player at his position, then after each group of clues."""
-        parts = [running_totals(self.by_position[position], rows[self.clues], WHY[self.stat])
+        parts = [running_totals(self.by_position[position], rows[self.clues], self.groups)
                  for position, rows in table.groupby("position")]
         return np.exp(pd.concat(parts)).loc[table.index]
 
