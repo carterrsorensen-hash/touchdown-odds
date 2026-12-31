@@ -10,9 +10,12 @@ import numpy as np
 import pandas as pd
 
 from build_player_games import load_games
+from build_defender_features import ANSWERS as DEFENDER_ANSWERS
 from config import CURRENT_SEASON, PROCESSED, ROOT, UPDATE_DAYS, UPDATE_HOUR
+from defender_models import BIG_PLAYS, WHY_STEPS, load_defenders
 from final_test import MODEL, OUT
 from models import WHY
+from predict_defenders import DEFENDER_PREDICTIONS
 from predict_teams import TEAM_PREDICTIONS
 from predict_week import EASTERN, PREDICTIONS
 from qb_models import CLUES, OUTCOMES, count_chances
@@ -21,6 +24,7 @@ from yards_models import INTERCEPTION_LINES, PASSER_LINES, RUNNER_LINES, load_pa
 TEMPLATE = ROOT / "src" / "templates" / "dashboard.html"
 PAGE = ROOT / "output" / "dashboard.html"
 LIKELY = 0.5      # players less likely than this to play are left off the page
+PLAYS_ENOUGH = 20  # defenders averaging fewer snaps than this are left off the page
 FEW_STARTS = 5    # quarterbacks with fewer starts get a warning
 BANDS = [0, 0.1, 0.25, 0.5, 1]
 WIN_BANDS = [0.5, 0.6, 0.7, 0.8, 1]
@@ -187,13 +191,64 @@ def yards_data(rows):
                     for r in passers.to_dict("records")]}
 
 
-def describe(rows):
+DEFENDER_ROLES = {"DL": ("Edge rusher", "Interior lineman"), "LB": ("Outside linebacker", "Inside linebacker"),
+                  "DB": ("Safety", "Cornerback")}
+
+
+def why_defender(row):
+    """His number for each clue, and his chance of a big play after it."""
+    games = min(row["games_before"], 16)
+    known = games > 0
+    form = (f"{count(row['season_sacks'] * games, 'sack', 'sacks')}, "
+            f"{count(row['season_interceptions'] * games, 'interception', 'interceptions')}") if known else "No earlier games"
+    opponent = ("Unknown" if pd.isna(row["against_sacks"]) else
+                f"Gives up {row['against_sacks']:.1f} sacks, {row['against_interceptions']:.1f} interceptions a game")
+    numbers = [f"{row['recent_snaps']:.0f} snaps a game" if known else "No earlier games",
+               DEFENDER_ROLES[row["position"]][0 if row["outside"] else 1], form, opponent,
+               f"{row['opponent_points']:.1f} expected", count(row["games_before"], "game", "games"),
+               f"Made {row['why_made_before']:.0f}, predicted {row['why_predicted_before']:.0f}"]
+    return {"numbers": numbers, "totals": [round(row[f"why_{s}"], 4) for s in WHY_STEPS]}
+
+
+def defender_data(folder):
+    """Defenders who play enough to pick, with what they did once their game finishes."""
+    if not any(folder.glob("*.csv")):
+        return {"weeks": [], "players": [], "record": None}
+    rows = load_predictions(folder)
+    done = load_defenders()
+    answers = done[["game_id", "player_id", *DEFENDER_ANSWERS]]
+    rows = rows[rows.season == CURRENT_SEASON].merge(answers, on=["game_id", "player_id"], how="left", validate="one_to_one")
+    rows["finished"] = rows.game_id.isin(done.game_id)
+    rows = add_reports(rows.assign(starting_qb=False))
+    rows = rows[(rows.play_chance >= LIKELY) & (rows.recent_snaps >= PLAYS_ENOUGH)]
+    played = rows[rows.tackles.notna()]
+    lines = [{"line": stat, "n": len(played), "said": played[f"expected_{stat}"].sum(), "actual": int(played[stat].sum())}
+             for stat in DEFENDER_ANSWERS]
+    lines.append({"line": "big_play", "n": len(played), "said": played.big_play.sum(),
+                  "actual": int((played[BIG_PLAYS].sum(axis=1) > 0).sum())})
+    return {
+        "weeks": sorted(int(w) for w in rows.week.unique()), "record": lines if len(played) else None,
+        "players": [{"game": r["game_id"], "player": r["player"], "position": r["position"], "team": r["team"],
+                     "big": round(r["big_play"], 4), "chances": [round(r[f"{s}_1"], 4) for s in BIG_PLAYS],
+                     "tackles": round(r["expected_tackles"], 2), "status": r["status"], "chance": r["chance"],
+                     "finished": bool(r["finished"]),
+                     "did": None if pd.isna(r["tackles"]) else [int(r[s]) for s in DEFENDER_ANSWERS],
+                     "why": why_defender(r)}
+                    for r in rows.sort_values("big_play", ascending=False).to_dict("records")]}
+
+
+def add_reports(rows):
     # A starter called up from the practice squad has no roster entry, so no injury details.
     rows[["label", "practice"]] = rows[["label", "practice"]].fillna("Not listed")
     listed = rows.practice.fillna("Not listed").ne("Not listed") | rows.report_final
     rows["report_started"] = listed.groupby(rows.game_id).transform("any")
     rows["status"] = rows.apply(injury_status, axis=1)
     rows["chance"] = rows.apply(chance_to_play, axis=1)
+    return rows
+
+
+def describe(rows):
+    rows = add_reports(rows)
     rows["result"] = rows.apply(outcome, axis=1)
     shown = rows.starting_qb | ((rows.position != "QB") & (rows.play_chance >= LIKELY))
     return rows[shown].sort_values("run_or_catch", ascending=False)
@@ -279,7 +334,7 @@ def team_data(folder, games):
     return {"weeks": sorted(int(w) for w in rows.week.unique()), "games": listed, "record": record}
 
 
-def make_data(folder, team_folder, now):
+def make_data(folder, team_folder, defender_folder, now):
     predictions = add_results(load_predictions(folder))
     season = CURRENT_SEASON
     predictions = predictions[predictions.season == season]
@@ -303,7 +358,7 @@ def make_data(folder, team_folder, now):
         "schedule": {"days": UPDATE_DAYS, "hour": UPDATE_HOUR},
         "rounds": {int(w): ROUNDS[kind] for w, kind in zip(playoffs.week, playoffs.game_type)},
         "test_rate": top.scored.mean(),
-        "teams": teams, "yards": yards_data(rows),
+        "teams": teams, "yards": yards_data(rows), "defenders": defender_data(defender_folder),
         "record": {"regular": live_record(rows[rows.game_type == "REG"]),
                    "playoffs": live_record(rows[rows.game_type != "REG"])},
         "games": game_list(games, rows),
@@ -326,8 +381,9 @@ def make_data(folder, team_folder, now):
                     for r in passers.to_dict("records")]}
 
 
-def main(folder=PREDICTIONS, page=PAGE, now=None, team_folder=TEAM_PREDICTIONS):
-    data = make_data(folder, team_folder, now or datetime.now(EASTERN))
+def main(folder=PREDICTIONS, page=PAGE, now=None, team_folder=TEAM_PREDICTIONS,
+         defender_folder=DEFENDER_PREDICTIONS):
+    data = make_data(folder, team_folder, defender_folder, now or datetime.now(EASTERN))
     text = json.dumps(data, default=lambda x: x.item(), allow_nan=False).replace("<", "\\u003c")
     page.write_text(TEMPLATE.read_text().replace("__DATA__", text))
     print(f"{page.name}: weeks {data['weeks']}, {page.stat().st_size / 1e3:.0f} KB")

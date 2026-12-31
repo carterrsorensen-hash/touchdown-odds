@@ -2,7 +2,7 @@
 
 Predicts each NFL player's odds of scoring a touchdown in a given week.
 A dashboard shows the odds, why the model gave them and how earlier ones turned out. It also shows each player's chance
-of reaching the yardage lines, and each team's win chance and expected points.
+of reaching the yardage lines, each defender's chance of a sack, interception or forced fumble, and each team's win chance and expected points.
 
 ## Layout
 
@@ -27,8 +27,12 @@ of reaching the yardage lines, and each team's win chance and expected points.
 | `src/evaluate_counts.py` | Scores the expected touchdown models; `--test` was the one-time test, already run |
 | `src/yards_models.py` | Chances of 100+, 200+ and 150 combined yards, 300+, 350+ and 425+ passing yards, and interceptions; `CHOSEN` names the ones in use |
 | `src/evaluate_yards.py` | Scores the yards models; `--test` was the one-time test, already run |
+| `src/build_defender_features.py` | Builds clues for each defender |
+| `src/defender_models.py` | Expected solo tackles, sacks, interceptions and forced fumbles; `CHOSEN` names the ones in use |
+| `src/evaluate_defenders.py` | Scores the defender models; `--test` was the one-time test, already run |
 | `src/predict_week.py` | Predicts this week's games that have not started; saves a new dated file each run |
 | `src/predict_teams.py` | Predicts every game that has betting lines; saves a new dated file each run |
+| `src/predict_defenders.py` | Predicts defenders in the games that have not started; saves a new dated file each run |
 | `src/build_dashboard.py` | Builds `output/dashboard.html` from saved predictions and finished games |
 | `src/update_dashboard.py` | Runs every step from download to dashboard |
 | `experiments.md` | Every model version tried, and the final test result |
@@ -78,7 +82,7 @@ Eastern, just after the noon injury data arrives. It uses a GitHub key that can 
 expires in late February 2027. GitHub's own timers often run hours late, so they are only a backup, and do nothing if the page
 has been updated since 9 AM.
 
-Each update refreshes the data, saves new predictions to `output/predictions/` and `output/team_predictions/`, and publishes the dashboard. It also runs when
+Each update refreshes the data, saves new predictions to `output/predictions/`, `output/team_predictions/` and `output/defender_predictions/`, and publishes the dashboard. It also runs when
 the code or `data/manual/` changes, or by hand from the Actions tab.
 
 The schedule file sometimes names the wrong starting quarterback. Add corrections to

@@ -20,6 +20,7 @@ from config import MOVED_TEAMS, POSITIONS, PROCESSED, WINDOW
 ON_TEAM = ["ACT", "INA"]
 CATEGORIES = ["label", "practice", "position"]
 NUMBERS = ["games_played_share", "recent_snaps"]
+USAGE = {"recent_carries": "carries", "recent_targets": "targets", "recent_snaps": "offense_snaps"}
 
 
 def time_key(table):
@@ -53,11 +54,11 @@ def carry_roster_forward(roster, schedule):
     return pd.concat([roster, later], ignore_index=True)
 
 
-def load_roster(schedule):
+def load_roster(schedule, positions=POSITIONS):
     roster = load("roster_weekly", ["season", "week", "team", "gsis_id", "full_name",
-                                    "position", "status"])
+                                    "position", "depth_chart_position", "status"])
     roster["position"] = roster.position.replace({"FB": "RB", "HB": "RB"})
-    roster = roster[roster.position.isin(POSITIONS) & roster.status.isin(ON_TEAM)
+    roster = roster[roster.position.isin(positions) & roster.status.isin(ON_TEAM)
                     & roster.gsis_id.notna()]
     roster = (roster.rename(columns={"gsis_id": "player_id", "full_name": "player"})
               .drop_duplicates(["season", "week", "player_id"]))
@@ -81,11 +82,9 @@ def add_injury_report(rows):
     return rows
 
 
-def add_recent_usage(rows, player_games, schedule):
+def add_recent_usage(rows, player_games, schedule, usage=USAGE):
     """Averages over the player's last games, and how many of his team's last games he played."""
     games = player_games.sort_values(["season", "week"]).assign(when=time_key)
-    usage = {"recent_carries": "carries", "recent_targets": "targets",
-             "recent_snaps": "offense_snaps"}
     for new, column in usage.items():
         games[new] = games.groupby("player_id")[column].transform(
             lambda x: x.rolling(WINDOW, min_periods=1).mean())
@@ -158,7 +157,7 @@ def build(player_games):
     schedule = load_schedule()
     rows = add_injury_report(load_roster(schedule))
     rows = add_recent_usage(rows, player_games, schedule)
-    rows = add_play_chance(rows, player_games).drop(columns="when")
+    rows = add_play_chance(rows, player_games).drop(columns=["when", "depth_chart_position"])
     return (add_work_scales(rows, player_games, schedule)
             .sort_values(["season", "week", "game_id", "player_id"], ignore_index=True))
 

@@ -236,3 +236,47 @@ All three marks passed for both. Largest miss in a group of 300+ was 4.8 points 
 2. Passing chances ran high: 17.3% said and 14.4% happened for 300+, 6.0% and 4.4% for 350+.
 3. 200+ happened 10 times and 150 combined 12 times, too few to judge those chances closely.
 4. Interceptions, league rate: 50.7% said and 49.9% happened for one or more.
+
+# Defenders (2026-12-30)
+
+Predicts how many solo tackles, sacks, interceptions and forced fumbles to expect from each defender who plays. Loss is the
+Poisson log loss of the count; each stat is judged on its own. The choice rule and pass marks were set first; they are at the
+top of `src/evaluate_defenders.py`.
+
+Official solo tackles are two nflverse columns added together (`def_tackles_solo` and `def_tackles_with_assist`), checked
+against 2022 totals. A shared sack counts here as one for each player who had a hand in it.
+
+| 2021-2024, 42,021 defender-games | Tackles | Sacks | Interceptions | Forced fumbles |
+| --- | --- | --- | --- | --- |
+| Baseline: position and recent playing time | 1.7846 | 0.3740 | 0.1481 | 0.1600 |
+| Poisson regression | 1.7451 | 0.3544 | 0.1470 | **0.1578** |
+| Poisson, nudged by each player's record | **1.7423** | **0.3540** | **0.1468** | 0.1577 |
+| Boosted trees | 1.7438 | 0.3554 | 0.1476 | 0.1584 |
+
+Bold is in use. The nudge's gain was beyond luck except for forced fumbles. The trees never beat Poisson by more than luck.
+
+1. After the first run, sack clues were made to level off faster, because the best rushers' chances ran high. Better in all four
+   seasons (0.3544 to 0.3540). It did not help the other stats.
+2. The leak test caught the stadium clue using a Sunday game to predict a Monday game at the same stadium. Fixed before the test.
+
+## Final test, 2025 and 2026 (through week 16): counts passed, two chances missed
+
+Run once with `src/evaluate_defenders.py --test`, 19,902 defender-games. Design fingerprint: 4ad8d5643062.
+
+| Stat | Baseline | Chosen | Gain (95% interval) | Expected | Happened |
+| --- | --- | --- | --- | --- | --- |
+| Tackles | 1.6778 | 1.6248 | 0.0530 (0.0486 to 0.0575) | 1.861 | 1.781 |
+| Sacks | 0.3750 | 0.3582 | 0.0168 (0.0141 to 0.0196) | 0.139 | 0.136 |
+| Interceptions | 0.1412 | 0.1395 | 0.0017 (0.0010 to 0.0024) | 0.040 | 0.037 |
+| Forced fumbles | 0.1493 | 0.1474 | 0.0019 (0.0009 to 0.0029) | 0.038 | 0.035 |
+
+Marks 1 and 2 passed for all four. Mark 3 passed for sacks, interceptions and forced fumbles, and failed for two chances:
+
+- Five or more tackles: the 50-70% group said 55% and 41% happened (121 defender-games, limit 10 points). Not shown on the page.
+  Scaling by the league's recent tackle total helped the count but made this chance worse on 2021-2024, so it was not used.
+- Any big play: the 50-70% group said 57% and 51% happened (430, limit 5 points). Changed after the test.
+
+The change: the chance of a sack is now fitted to how often sacks bunch in one game, and the big-play chance adds the other two to
+it, so it can never be below the sack chance. On 2021-2024 the big-play chance improved in every season (gain 0.0003, 0.0001 to
+0.0005). On 2025-2026 the 50-70% group now says 57% and 52% happened (384), but those seasons are no longer a fair test
+of it; the live record will be. Fingerprint in use: 314755f568f5.
