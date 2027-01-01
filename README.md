@@ -3,7 +3,7 @@
 Predicts each NFL player's odds of scoring a touchdown in a given week.
 A dashboard shows the odds, why the model gave them and how earlier ones turned out. It also shows each player's chance
 of reaching the yardage lines, each defender's chance of a sack, interception or forced fumble, extra-point chances for kickers and punt chances for punters,
-and each team's win chance and expected points.
+and each team's win chance, expected points and chance of reaching each playoff round.
 
 ## Layout
 
@@ -34,14 +34,18 @@ and each team's win chance and expected points.
 | `src/build_kicking_features.py` | Builds clues for each team's kicker and punter |
 | `src/kicking_models.py` | Expected field goals, extra points and punts; `CHOSEN` names the ones in use |
 | `src/evaluate_kicking.py` | Scores the kicking models; `--test` was the one-time test, already run |
+| `src/seeding.py` | The NFL's playoff seeding and tiebreaker rules |
+| `src/simulate_playoffs.py` | Plays out the rest of the season 10,000 times |
+| `src/evaluate_playoffs.py` | Scores the simulation on past seasons; `--test` was the one-time test, already run |
 | `src/predict_week.py` | Predicts this week's games that have not started; saves a new dated file each run |
 | `src/predict_teams.py` | Predicts every game that has betting lines; saves a new dated file each run |
 | `src/predict_defenders.py` | Predicts defenders in the games that have not started; saves a new dated file each run |
 | `src/predict_kicking.py` | Predicts kickers and punters in the games that have not started; saves a new dated file each run |
+| `src/predict_playoffs.py` | Saves each team's chance of reaching each playoff round, and sample seasons for the visual; new dated files each run |
 | `src/build_dashboard.py` | Builds `output/dashboard.html` from saved predictions and finished games |
 | `src/update_dashboard.py` | Runs every step from download to dashboard |
 | `experiments.md` | Every model version tried, and the final test result |
-| `tests/` | Check that no clue uses future games |
+| `tests/` | Check that no clue uses future games, and that the seeding rules match real brackets |
 | `data/manual/` | Hand-made corrections to wrongly listed starting quarterbacks |
 | `data/raw/` | Untouched downloads |
 | `data/processed/` | Tables built from the raw data |

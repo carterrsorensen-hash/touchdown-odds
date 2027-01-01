@@ -325,3 +325,33 @@ games), but only the live record can test them fairly.
 
 Punt yards are expected punts times the punter's average so far: 184.0 said and 184.0 happened on 2021-2024, 165.8 and 173.6 on
 2025-2026. Fingerprint in use: ef8b08824e0d.
+
+# Playoff simulation (2027-01-01)
+
+Plays the remaining games 10,000 times as weighted coin tosses, seeds the playoffs by the league's rules and plays the bracket.
+Games with betting lines use "this week"; the rest use "later rounds". The choice rule and pass marks were set first; they are at
+the top of `src/evaluate_playoffs.py`. The seeding rules reproduce the bracket of all 24 seasons from 2002 to 2025.
+
+Log loss of reaching each round and winning the title, 2012-2024, 5,000 runs a season:
+
+| Version | Before the last week | Before the playoffs | Both |
+| --- | --- | --- | --- |
+| Baseline: only home field matters | 0.1697 | 0.3966 | 0.2832 |
+| **Independent games** | 0.1526 | 0.3564 | 0.2545 |
+| Each team better or worse than its rating all month: spread 0.2 | 0.1524 | 0.3565 | 0.2545 |
+| Spread 0.4 | 0.1529 | 0.3584 | 0.2556 |
+| Spread 0.6 | 0.1537 | 0.3604 | 0.2570 |
+
+The spread did not help, so games are independent.
+
+Pass marks: 1 passed (gain 0.0171, 0.0037 to 0.0286, before the last week; 0.0398, 0.0168 to 0.0633, before the playoffs). 2 is
+borderline: one group, 35-50% before the playoffs, said 41% and 50% happened (56 chances, 9.4 points off, limit 8). A second set of
+random draws gave 41% and 48% (60 chances, 7.8 points). Every other group passed both times. With both starting points together
+the group said 42% and 43% happened. Chances within a season depend on each other, so the groups hold less evidence than their size
+suggests.
+
+3 passed. On 2025, run once: 0.1387 against 0.1634 before the last week, 0.3429 against 0.4079 before the playoffs. The likeliest
+champion at both points, Seattle (22%, then 26%), won. Design fingerprint: 441ec9cc3fbc.
+
+With 10,000 runs, eight repeats of the simulation moved a chance by about 2 points at most. Not included: teams resting
+starters, injuries not yet in the betting lines, and the last tiebreakers (points and touchdowns), which are a coin toss.

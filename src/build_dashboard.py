@@ -19,6 +19,7 @@ from kicking_models import LEAGUE_CHANCES, add_goals, load_kicking
 from kicking_models import WHY_STEPS as KICKING_STEPS
 from predict_defenders import DEFENDER_PREDICTIONS
 from predict_kicking import KICKING_PREDICTIONS
+from predict_playoffs import PLAYOFF_PREDICTIONS
 from predict_teams import TEAM_PREDICTIONS
 from predict_week import EASTERN, PREDICTIONS
 from qb_models import CLUES, OUTCOMES, count_chances
@@ -378,7 +379,24 @@ def team_data(folder, games):
     return {"weeks": sorted(int(w) for w in rows.week.unique()), "games": listed, "record": record}
 
 
-def make_data(folder, team_folder, defender_folder, kicking_folder, now):
+def playoff_data(folder):
+    """The newest simulation, likeliest Super Bowl teams first. Teams that are out are left off."""
+    files = sorted(folder.glob(f"{CURRENT_SEASON}_*.csv"))
+    if not files:
+        return []
+    table = pd.read_csv(files[-1])
+    table = table[table.playoffs > 0].sort_values(["super_bowl", "conference", "playoffs"], ascending=False)
+    return table.drop(columns=["made_at", "wild_card"]).to_dict("records")
+
+
+def sample_seasons(folder):
+    """The sample seasons saved with the newest simulation, for the visual."""
+    files = sorted(folder.glob(f"{CURRENT_SEASON}_*.csv"))
+    path = files[-1].with_suffix(".json") if files else None
+    return json.loads(path.read_text()) if path and path.exists() else None
+
+
+def make_data(folder, team_folder, defender_folder, kicking_folder, playoff_folder, now):
     predictions = add_results(load_predictions(folder))
     season = CURRENT_SEASON
     predictions = predictions[predictions.season == season]
@@ -404,6 +422,8 @@ def make_data(folder, team_folder, defender_folder, kicking_folder, now):
         "test_rate": top.scored.mean(),
         "teams": teams, "yards": yards_data(rows), "defenders": defender_data(defender_folder),
         "kicking": kicking_data(kicking_folder),
+        "playoffs": playoff_data(playoff_folder),
+        "samples": sample_seasons(playoff_folder),
         "record": {"regular": live_record(rows[rows.game_type == "REG"]),
                    "playoffs": live_record(rows[rows.game_type != "REG"])},
         "games": game_list(games, rows),
@@ -427,8 +447,9 @@ def make_data(folder, team_folder, defender_folder, kicking_folder, now):
 
 
 def main(folder=PREDICTIONS, page=PAGE, now=None, team_folder=TEAM_PREDICTIONS,
-         defender_folder=DEFENDER_PREDICTIONS, kicking_folder=KICKING_PREDICTIONS):
-    data = make_data(folder, team_folder, defender_folder, kicking_folder, now or datetime.now(EASTERN))
+         defender_folder=DEFENDER_PREDICTIONS, kicking_folder=KICKING_PREDICTIONS,
+         playoff_folder=PLAYOFF_PREDICTIONS):
+    data = make_data(folder, team_folder, defender_folder, kicking_folder, playoff_folder, now or datetime.now(EASTERN))
     text = json.dumps(data, default=lambda x: x.item(), allow_nan=False).replace("<", "\\u003c")
     page.write_text(TEMPLATE.read_text().replace("__DATA__", text))
     print(f"{page.name}: weeks {data['weeks']}, {page.stat().st_size / 1e3:.0f} KB")
